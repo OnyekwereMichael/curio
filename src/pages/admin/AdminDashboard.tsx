@@ -120,9 +120,9 @@ interface OutreachResult {
 
 const SKIP_REASONS: Record<string, string> = {
   recent: 'contacted too recently',
-  weekly_cap: 'already at the 2-per-week limit',
-  paused: 'paused after 4 unanswered emails',
-  lifetime_cap: 'reached the 6-reminder limit',
+  weekly_cap: 'already contacted this week',
+  paused: 'stopped after 3 with no visit (resumes if they return)',
+  lifetime_cap: 'already had all 3 reminders',
   no_contact: 'no email address',
 };
 
@@ -586,7 +586,7 @@ export function AdminDashboard() {
                 <span className="text-sm font-bold text-ink">Re-engagement Controls</span>
               </div>
               <p className="text-xs text-faded-ink">
-                Manually trigger campaigns targeting the <strong>{metrics.inactive}</strong> inactive user{metrics.inactive !== 1 ? 's' : ''} who haven't returned in 1+ day.
+                Manually trigger campaigns targeting the <strong>{metrics.inactive}</strong> inactive user{metrics.inactive !== 1 ? 's' : ''}. Each person is contacted at most once a week, and only after 3 days away.
               </p>
             </div>
             <div className="flex items-center gap-3 flex-wrap">
@@ -648,14 +648,14 @@ export function AdminDashboard() {
               <Bell size={13} className="shrink-0 mt-0.5 text-amber-700" />
               <div>
                 <p className="font-semibold mb-0.5">Push Notification</p>
-                <p className="text-amber-800 leading-6">Targets users inactive for <strong>1+ day</strong> with push enabled. At most <strong>2 per user in any 7 days</strong>, at least 2 days apart. Runs automatically every day.</p>
+                <p className="text-amber-800 leading-6">Targets users away for <strong>3+ days</strong> with push enabled. At most <strong>1 per user per week</strong>, and it stops after 3 with no visit. Runs automatically every day.</p>
               </div>
             </div>
             <div className="flex items-start gap-2.5 p-3 bg-rose-50/60 border border-rose-100 rounded-xl text-xs text-rose-900">
               <Mail size={13} className="shrink-0 mt-0.5 text-rose-700" />
               <div>
                 <p className="font-semibold mb-0.5">Email (via Resend)</p>
-                <p className="text-rose-800 leading-6">Targets users inactive for <strong>1+ day</strong>. At most <strong>2 per user in any 7 days</strong>, at least 3 days apart, and paused for 30 days after 4 emails with no visit. Runs automatically every day.</p>
+                <p className="text-rose-800 leading-6">Targets users away for <strong>3+ days</strong>. At most <strong>1 per user per week</strong>, and it stops after 3 with no visit, so nobody is nagged. Sending resumes once they come back. Runs automatically every day.</p>
               </div>
             </div>
           </div>
@@ -708,7 +708,7 @@ export function AdminDashboard() {
               <ShieldCheck size={13} className="shrink-0 mt-0.5 text-sky-700" />
               <div>
                 <p className="font-semibold mb-0.5">Spam Protection</p>
-                <p className="text-sky-800">At most <strong>2 emails per user in any 7 days</strong>, at least 3 days apart, and <strong>6 in total</strong>. Runs automatically every day, so pressing the button again just skips anyone already reminded.</p>
+                <p className="text-sky-800">At most <strong>1 reminder per user per week</strong>, and <strong>3 in total</strong>. Runs automatically every day, so pressing the button again just skips anyone already reminded.</p>
               </div>
             </div>
           </div>
