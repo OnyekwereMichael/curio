@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { X, Share2, Flame } from 'lucide-react';
+import { X, Share2, Flame, Target, Lock, Zap } from 'lucide-react';
 import { AppShell } from '../../components/AppShell';
 import { Otter } from '../../components/Otter';
 import { Button } from '../../components/ui/Button';
 import { ShareCardModal } from '../../components/ShareCardModal';
 import { getDailyChallenge, submitChallengeAnswer, type DailyChallengeState } from '../../services/dailyChallenge';
 import { syncXpAndNotify, xpReasonMessage } from '../../services/xp';
+import { useNextChallengeCountdown } from '../../lib/lagosDay';
 import { cn } from '../../lib/utils';
 
 const FEEDBACK_MS = 1100;
@@ -21,6 +22,7 @@ export function DailyChallengePage() {
   const [submitting, setSubmitting] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const xpSynced = useRef(false);
+  const nextIn = useNextChallengeCountdown(!!state?.completed);
   // XP earned in this sitting (null when resuming a finished challenge: then the 2-per-correct rule is shown instead).
   const [earned, setEarned] = useState<number | null>(null);
   const [lastReason, setLastReason] = useState<string | null>(null);
@@ -130,7 +132,7 @@ export function DailyChallengePage() {
             ))}
           </div>
           <p className="text-sm text-ink-500 max-w-xs">
-            {perfect ? 'A perfect run.' : 'Nicely done.'} A new challenge unlocks tomorrow.
+            {perfect ? 'A perfect run.' : 'Nicely done.'} Your next challenge unlocks in {nextIn}.
           </p>
           {reasonText && <p className="text-xs text-ink-500 max-w-xs" role="status">{reasonText}</p>}
           <div className="flex items-center gap-2 font-ui">
@@ -167,19 +169,40 @@ export function DailyChallengePage() {
     return shell(
       <>
         {header}
-        <div className="flex-1 flex flex-col items-center justify-center text-center gap-4">
-          <Otter mood="idle" size={96} />
-          <h2 className="font-display text-heading font-bold text-ink-900">{total} words. One try.</h2>
-          <p className="text-sm text-ink-500 max-w-xs">
-            Everyone gets the same questions today. Pick the word that matches each definition, then share your score.
-          </p>
+        <div className="flex-1 flex flex-col items-center justify-center text-center gap-5 font-ui">
+          <Otter mood="idle" size={88} />
+          <div>
+            <h2 className="font-display text-title font-bold text-ink-900">{total} words. One shot.</h2>
+            <p className="mt-1.5 text-sm text-ink-500 max-w-xs mx-auto leading-relaxed">
+              A quick word test, the same for everyone today. It takes about a minute and earns you XP.
+            </p>
+          </div>
+
+          <ol className="w-full flex flex-col gap-2.5 text-left">
+            {[
+              { icon: Target, title: 'Match the word', body: 'Each question gives a definition. Pick the word that fits.' },
+              { icon: Lock, title: 'One try', body: 'No redo, and everyone sees the same questions. Take your time, but make it count.' },
+              { icon: Zap, title: `Earn up to ${total * 2} XP`, body: '2 XP for every correct answer, and it counts toward your weekly rank.' },
+            ].map(({ icon: Icon, title, body }) => (
+              <li key={title} className="flex items-start gap-3 rounded-card border border-line bg-surface p-3.5">
+                <span className="w-9 h-9 rounded-control bg-ember-50 text-ember-600 flex items-center justify-center flex-shrink-0">
+                  <Icon size={17} />
+                </span>
+                <div>
+                  <p className="text-sm font-semibold text-ink-900">{title}</p>
+                  <p className="text-xs text-ink-500 mt-0.5 leading-relaxed">{body}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+
           {streak > 0 && (
-            <span className="text-xs font-semibold text-ember-600 bg-ember-50 px-3 py-1.5 rounded-tag flex items-center gap-1 font-ui">
-              <Flame size={12} /> {streak}-day challenge streak
+            <span className="text-xs font-semibold text-ember-600 bg-ember-50 px-3 py-1.5 rounded-tag flex items-center gap-1">
+              <Flame size={12} /> {streak}-day challenge streak. Finish today to keep it going.
             </span>
           )}
-          <Button onClick={() => setStarted(true)} className="w-full mt-2">
-            Start
+          <Button onClick={() => setStarted(true)} className="w-full">
+            Start the challenge
           </Button>
         </div>
       </>

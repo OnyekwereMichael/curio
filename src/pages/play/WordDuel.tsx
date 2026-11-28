@@ -235,54 +235,82 @@ export function WordDuelPage() {
     <AppShell title="Word Duel">
       <div className="py-5 max-w-md mx-auto w-full flex flex-col gap-5 min-h-[70vh]">
         {room.status === 'lobby' && (
-          <div className="flex flex-col gap-5">
-            <div className="flex items-center justify-between">
-              <h1 className="font-display text-title font-bold text-ink-900">Word Duel · Mixed words</h1>
-              <button onClick={handleClose} aria-label="Close" className="text-ink-500 hover:text-ink-900">
+          <div className="flex flex-col gap-5 font-ui">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h1 className="font-display text-title font-bold text-ink-900">Word Duel</h1>
+                <p className="mt-0.5 text-sm text-ink-500">
+                  {opponent ? 'Your opponent is here. Ready when you are.' : 'Share the code below and wait for a friend to join.'}
+                </p>
+              </div>
+              <button onClick={handleClose} aria-label="Leave game" className="p-2 -m-2 text-ink-500 hover:text-ink-900">
                 <X size={20} />
               </button>
             </div>
 
-            <div className="flex flex-col items-center gap-3">
-              <p className="text-xs font-semibold uppercase tracking-wider text-ink-500">Room code</p>
-              <div className="flex gap-2">
+            <div className="rounded-card bg-ink-900 text-paper p-5 flex flex-col items-center gap-3">
+              <p className="text-xs font-bold uppercase tracking-wider text-gold-500">Room code</p>
+              <div className="flex gap-2" aria-label={`Room code ${room.code.split('').join(' ')}`}>
                 {room.code.split('').map((ch, i) => (
-                  <div key={i} className="w-11 h-12 rounded-control border border-line-strong bg-surface flex items-center justify-center font-display font-bold text-lg text-ink-900">
+                  <div key={i} className="w-12 h-14 rounded-control bg-paper/10 border border-paper/15 flex items-center justify-center font-display font-bold text-2xl text-paper">
                     {ch}
                   </div>
                 ))}
               </div>
-              <button onClick={handleCopyCode} className="flex items-center gap-1.5 text-xs font-semibold text-ember-600 hover:text-ember-700">
+              <button
+                onClick={handleCopyCode}
+                className="inline-flex items-center gap-1.5 rounded-full bg-paper/10 px-3.5 py-2 text-xs font-semibold text-paper hover:bg-paper/20 transition-colors min-h-9"
+              >
                 {codeCopied ? <Check size={13} /> : <Copy size={13} />}
                 {codeCopied ? 'Copied' : 'Copy code'}
               </button>
+              <p className="text-xs text-paper/60 text-center">Your friend enters it under "Got a room code?" on the Play tab.</p>
             </div>
 
-            <div className="bg-surface rounded-card border border-line shadow-card divide-y divide-line font-ui">
-              <div className="flex items-center justify-between px-4 py-3">
-                <span className="text-sm font-semibold text-ink-900">You</span>
-                <span className="text-xs text-moss-600 font-medium">Ready</span>
-              </div>
-              <div className="flex items-center justify-between px-4 py-3">
-                <span className="text-sm font-semibold text-ink-900">{opponent ? opponent.name : 'Waiting for a friend…'}</span>
-                {opponent ? (
-                  <span className="text-xs text-moss-600 font-medium">Ready</span>
-                ) : (
-                  <span className="w-4 h-4 rounded-full border-2 border-dashed border-line-strong" />
-                )}
-              </div>
+            <div className="bg-surface rounded-card border border-line shadow-card divide-y divide-line">
+              {[
+                { key: 'me', name: 'You', badge: isHost ? 'Host' : null, ready: true, initial: 'Y', tone: 'bg-ember-600 text-on-ember' },
+                {
+                  key: 'opp',
+                  name: opponent ? opponent.name : 'Waiting for a friend',
+                  badge: opponent && room.hostId === opponent.userId ? 'Host' : null,
+                  ready: !!opponent,
+                  initial: opponent?.name?.[0]?.toUpperCase() ?? '?',
+                  tone: opponent ? 'bg-moss-600 text-paper' : 'bg-ink-900/5 text-ink-500',
+                },
+              ].map((row) => (
+                <div key={row.key} className="flex items-center gap-3 px-4 py-3.5">
+                  <span className={cn('w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold flex-shrink-0', row.tone)}>{row.initial}</span>
+                  <div className="flex-1 min-w-0">
+                    <p className={cn('text-sm font-semibold truncate', row.ready ? 'text-ink-900' : 'text-ink-500')}>{row.name}</p>
+                    {row.badge && <p className="text-[11px] text-ink-500">{row.badge}</p>}
+                  </div>
+                  {row.ready ? (
+                    <span className="inline-flex items-center gap-1 rounded-tag bg-moss-50 px-2 py-1 text-xs font-semibold text-moss-600">
+                      <Check size={12} /> Ready
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1.5 text-xs text-ink-500">
+                      <span className="h-2 w-2 rounded-full bg-gold-500 animate-pulse" aria-hidden="true" />
+                      Waiting
+                    </span>
+                  )}
+                </div>
+              ))}
             </div>
 
-            <div className="flex items-center gap-3 bg-surface rounded-card border border-line p-3">
-              <Otter mood="idle" size={40} />
-              <p className="text-xs text-ink-500">
-                {room.totalRounds} rounds, {room.roundSeconds}s each. First right answer wins the round.
-              </p>
+            <div className="rounded-card border border-line bg-surface p-4">
+              <p className="text-xs font-bold uppercase tracking-wider text-ink-500 mb-2.5">How it works</p>
+              <ul className="flex flex-col gap-2 text-sm text-ink-900">
+                <li className="flex gap-2.5"><span className="font-display font-bold text-ember-600">1</span>You both see the same definition each round.</li>
+                <li className="flex gap-2.5"><span className="font-display font-bold text-ember-600">2</span>Pick the matching word. The first right answer wins the point.</li>
+                <li className="flex gap-2.5"><span className="font-display font-bold text-ember-600">3</span>{room.totalRounds} rounds, {room.roundSeconds} seconds each. Highest score wins.</li>
+              </ul>
             </div>
 
             {isHost ? (
               <Button onClick={handleStart} disabled={!opponent || busy} className="w-full">
-                {opponent ? 'Start' : 'Waiting for opponent…'}
+                {busy ? 'Starting…' : opponent ? 'Start the duel' : 'Waiting for an opponent…'}
               </Button>
             ) : (
               <Button disabled className="w-full">
@@ -367,17 +395,33 @@ export function WordDuelPage() {
           const their = opponent?.score ?? 0;
           const theirName = opponent?.name ?? 'Your opponent';
           const theyWantRematch = !!room.rematchRoomId;
+          const won = my > their;
+          const tied = my === their;
           return (
-            <div className="flex-1 flex flex-col items-center justify-center text-center gap-4">
-              <Otter mood={my >= their ? 'cheering' : 'supportive'} size={96} />
-              <h1 className="font-display text-title font-bold text-ink-900">
-                {my > their ? `You won ${my} to ${their}` : my < their ? `${theirName} won ${their} to ${my}` : `It's a tie, ${my} to ${their}`}
-              </h1>
-              <p className="text-sm text-ink-500">{theyWantRematch ? `${theirName} wants a rematch.` : `Good game, ${theirName}. Rematch?`}</p>
+            <div className="flex-1 flex flex-col items-center justify-center text-center gap-5 font-ui">
+              <Otter mood={my >= their ? 'cheering' : 'supportive'} size={92} />
+              <div>
+                <h1 className="font-display text-title font-bold text-ink-900">{tied ? "It's a tie" : won ? 'You won' : `${theirName} won`}</h1>
+                <p className="mt-1 text-sm text-ink-500">{theyWantRematch ? `${theirName} wants a rematch.` : `Good game, ${theirName}. Fancy a rematch?`}</p>
+              </div>
+
+              <div className="w-full grid grid-cols-2 gap-3">
+                {[
+                  { label: 'You', score: my, lead: won, tone: 'bg-ember-600 text-on-ember' },
+                  { label: theirName, score: their, lead: their > my, tone: 'bg-moss-600 text-paper' },
+                ].map((p) => (
+                  <div key={p.label} className={cn('rounded-card border p-4 flex flex-col items-center gap-2', p.lead ? 'border-gold-500 bg-gold-50' : 'border-line bg-surface')}>
+                    <span className={cn('w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold', p.tone)}>{p.label[0]?.toUpperCase()}</span>
+                    <span className="font-display text-3xl font-bold text-ink-900 tabular-nums">{p.score}</span>
+                    <span className="text-xs text-ink-500 truncate max-w-full">{p.label}</span>
+                  </div>
+                ))}
+              </div>
+
               <div className="flex gap-3 w-full">
                 <button
                   onClick={() => navigate('/play')}
-                  className="flex-1 py-3 rounded-control border border-line-strong text-sm font-semibold text-ink-900 hover:bg-ink-900/5 transition-colors"
+                  className="flex-1 py-3 rounded-control border border-line-strong text-sm font-semibold text-ink-900 hover:bg-ink-900/5 transition-colors min-h-12"
                 >
                   Back to Play
                 </button>
