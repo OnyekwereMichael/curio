@@ -1,5 +1,11 @@
 // supabase/functions/send-setup-reminders/index.ts
+//
+// Gentle nudges for people who signed up but haven't finished setting up (installed the app and/or
+// turned on notifications). Who may be emailed (up to twice a week, 3+ days apart, never to anyone
+// who unsubscribed) is decided by the database (claim_outreach). The wording changes each time and
+// only asks for what is actually missing.
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { SITE_URL, emailShell, esc, para, rotate, sendMarketingEmail, unsubscribeUrl } from "./outreach-email.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -44,95 +50,66 @@ async function isAuthorised(req: Request): Promise<boolean> {
     }
 }
 
-async function sendEmail(to: string, subject: string, html: string): Promise<boolean> {
-    const res = await fetch("https://api.resend.com/emails", {
-        method: "POST",
-        headers: {
-            Authorization: `Bearer ${RESEND_API_KEY}`,
-            "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ from: `Michael from Curi <${FROM_EMAIL}>`, to, subject, html }),
-    });
-
-    if (!res.ok) {
-        const err = await res.text();
-        console.error(`Resend error for ${to}:`, err);
-        return false;
-    }
-    return true;
+interface Message {
+    subject: string;
+    preheader: string;
+    headline: string;
+    bodyHtml: string;
 }
 
-function buildEmailHtml(firstName: string, missingInstall: boolean, missingNotifications: boolean): string {
-  let actionText = "";
-  if (missingInstall && missingNotifications) {
-    actionText = "install the app and enable notifications";
-  } else if (missingInstall) {
-    actionText = "install the app";
-  } else {
-    actionText = "enable notifications";
-  }
+/** What is missing, phrased for each of the three wordings. */
+function describeGap(missingInstall: boolean, missingNotifications: boolean) {
+    if (missingInstall && missingNotifications) {
+        return {
+            action: "add Curi to your home screen and turn on notifications",
+            benefit: "so your daily word and fact come to you, and Curi opens like any other app",
+            quick: "adding Curi to your home screen and turning on notifications",
+        };
+    }
+    if (missingInstall) {
+        return {
+            action: "add Curi to your home screen",
+            benefit: "so it opens like any other app, one tap away",
+            quick: "adding Curi to your home screen",
+        };
+    }
+    return {
+        action: "turn on notifications",
+        benefit: "so your daily word and fact come to you instead of you having to remember",
+        quick: "turning on notifications",
+    };
+}
 
-  return `
-<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <!--[if !mso]><!-->
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <!--<![endif]-->
-</head>
-<body style="margin:0;padding:0;background:#F6F4EF;font-family:'Plus Jakarta Sans','Helvetica Neue',Helvetica,Arial,sans-serif;">
-  <table width="100%" cellpadding="0" cellspacing="0" style="padding:48px 16px;">
-    <tr><td align="center">
-      <table width="520" cellpadding="0" cellspacing="0" style="background:#ffffff;border-radius:20px;border:1px solid #ece7dd;overflow:hidden;box-shadow:0 4px 24px rgba(28,43,58,0.06);">
-
-        <!-- Header -->
-        <tr><td style="background:linear-gradient(135deg,#D8492F 0%,#C23F27 100%);padding:36px 32px 32px;">
-          <p style="margin:0;color:#fff;font-family:'Plus Jakarta Sans','Helvetica Neue',Helvetica,Arial,sans-serif;font-size:24px;font-weight:800;letter-spacing:-0.5px;">Curi</p>
-          <p style="margin:6px 0 0;color:rgba(255,255,255,0.85);font-size:13px;letter-spacing:0.2px;">Your daily word &amp; fact journal</p>
-        </td></tr>
-
-        <!-- Accent divider -->
-        <tr><td style="height:4px;background:#F0A18A;"></td></tr>
-
-        <!-- Body -->
-        <tr><td style="padding:36px 32px 8px;">
-          <p style="margin:0 0 10px;font-family:'Plus Jakarta Sans','Helvetica Neue',Helvetica,Arial,sans-serif;font-size:23px;font-weight:700;color:#1C2B3A;letter-spacing:-0.3px;">Hi ${firstName},</p>
-          <p style="margin:0 0 18px;font-size:14.5px;line-height:1.6;color:#7C8A93;">
-            I noticed you recently signed up for Curi, but your account isn't quite ready to start delivering daily discoveries yet.
-          </p>
-
-          <table cellpadding="0" cellspacing="0" width="100%" style="background:#FBF7F1;border:1px solid #F0EADD;border-radius:14px;margin:0 0 26px;">
-            <tr><td style="padding:18px 20px;">
-              <p style="margin:0;font-size:14px;line-height:1.6;color:#1C2B3A;">
-                To get the most out of Curi and start receiving your daily words, please make sure to <strong style="color:#D8492F;">${actionText}</strong>.
-              </p>
-            </td></tr>
-          </table>
-
-          <!-- CTA Button -->
-          <table cellpadding="0" cellspacing="0" style="margin:0 0 32px;">
-            <tr><td style="background:#D8492F;border-radius:12px;">
-              <a href="https://www.trycuri.app/settings" style="color:#fff;font-weight:700;font-size:15px;text-decoration:none;display:block;padding:15px 30px;letter-spacing:0.2px;">
-                Complete your setup
-              </a>
-            </td></tr>
-          </table>
-
-          <table width="100%" cellpadding="0" cellspacing="0"><tr><td style="border-top:1px solid #F0EDE7;"></td></tr></table>
-
-          <p style="margin:20px 0 0;font-size:12px;line-height:1.6;color:#A9B2B8;">
-            You're receiving this because you signed up for Curi.<br/>
-            ✦ Curi · Learn something new, one day at a time.
-          </p>
-        </td></tr>
-
-        <tr><td style="height:28px;"></td></tr>
-      </table>
-    </td></tr>
-  </table>
-</body>
-</html>`;
+function buildMessage(variant: number, name: string, missingInstall: boolean, missingNotifications: boolean): Message {
+    const hi = esc(name);
+    const gap = describeGap(missingInstall, missingNotifications);
+    const variants: Message[] = [
+        {
+            subject: "Finish setting up Curi",
+            preheader: `Just one more step: ${gap.action}.`,
+            headline: `Hi ${hi}, one more step`,
+            bodyHtml:
+                para("Your Curi account is ready, but it isn't quite set up to deliver your daily discoveries yet.") +
+                para(`To get the most out of it, ${gap.action}.`),
+        },
+        {
+            subject: "Get your daily word delivered to you",
+            preheader: "The easiest way to build the habit.",
+            headline: `${hi}, make Curi effortless`,
+            bodyHtml:
+                para("People who set Curi up properly are far more likely to stick with it. Not because it's hard, but because it removes the remembering.") +
+                para(`${gap.action.charAt(0).toUpperCase()}${gap.action.slice(1)} ${gap.benefit}.`),
+        },
+        {
+            subject: "30 seconds to finish setting up Curi",
+            preheader: `A quick favour: ${gap.quick}.`,
+            headline: `Hi ${hi}, a quick one`,
+            bodyHtml:
+                para(`It takes about thirty seconds: ${gap.quick}. After that, Curi quietly does the rest.`) +
+                para("You can change either setting any time."),
+        },
+    ];
+    return variants[variant];
 }
 
 Deno.serve(async (req) => {
@@ -183,9 +160,27 @@ Deno.serve(async (req) => {
         const failedLogIds: number[] = [];
 
         for (const p of people) {
-            const html = buildEmailHtml(p.name || "there", p.installed === false, p.notifications === false);
+            const msg = buildMessage(rotate([0, 1, 2], p.prior_sends ?? 0), p.name || "there", p.installed === false, p.notifications === false);
+            const link = unsubscribeUrl(p.unsubscribe_token);
+            const html = emailShell({
+                preheader: msg.preheader,
+                headline: msg.headline,
+                bodyHtml: msg.bodyHtml,
+                ctaLabel: "Finish setup",
+                ctaUrl: `${SITE_URL}/settings`,
+                unsubscribeLink: link,
+            });
 
-            if (await sendEmail(p.email, "Complete your Curi setup", html)) {
+            const ok = await sendMarketingEmail({
+                apiKey: RESEND_API_KEY,
+                from: `Michael from Curi <${FROM_EMAIL}>`,
+                to: p.email,
+                subject: msg.subject,
+                html,
+                unsubscribeLink: link,
+            });
+
+            if (ok) {
                 await supabase.from("users").update({ setup_reminder_sent_at: new Date().toISOString() }).eq("id", p.user_id);
                 sent++;
             } else {

@@ -124,6 +124,7 @@ const SKIP_REASONS: Record<string, string> = {
   paused: 'paused',
   lifetime_cap: 'at their limit',
   no_contact: 'no email address',
+  unsubscribed: 'unsubscribed',
 };
 
 /** "12 skipped (12 contacted too recently)" so it is clear WHY people were left out. */

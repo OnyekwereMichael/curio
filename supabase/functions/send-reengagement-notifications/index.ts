@@ -88,15 +88,23 @@ Deno.serve(async (req) => {
         }
 
         const today = new Date().toISOString().split("T")[0];
-        const { data: word } = await supabase.from("words").select("word").eq("publish_date", today).maybeSingle();
+        const [{ data: word }, { data: fact }] = await Promise.all([
+            supabase.from("words").select("word").eq("publish_date", today).maybeSingle(),
+            supabase.from("facts").select("hook_line").eq("publish_date", today).maybeSingle(),
+        ]);
 
-        const payload = JSON.stringify({
-            title: "We miss you on Curi 👋",
-            body: word
-                ? `Today's word is "${word.word}" — come back and discover it!`
-                : "You've been away a while. Open Curi to catch up on new words and facts.",
-            url: "/home",
-        });
+        // Five different angles, rotating by how many of these the person has already had. The ones that
+        // need today's word or fact fall back to a general one if it is missing.
+        const habit = { title: "Two minutes is all it takes", body: "One word, one fact. Open Curi and you're done for the day.", url: "/home" };
+        const variants = [
+            word
+                ? { title: `Today's word: ${word.word}`, body: "Two minutes with it, whenever you're ready.", url: "/home" }
+                : habit,
+            fact?.hook_line ? { title: "Did you know?", body: fact.hook_line, url: "/home" } : habit,
+            habit,
+            { title: "Today's challenge is ready", body: "Five quick questions. Earn up to 10 XP.", url: "/play/daily" },
+            { title: "We saved your spot", body: "Your words and progress are right where you left them.", url: "/home" },
+        ];
 
         let sent = 0;
         let failed = 0;
@@ -109,6 +117,8 @@ Deno.serve(async (req) => {
                 failedLogIds.push(person.log_id);
                 continue;
             }
+
+            const payload = JSON.stringify(variants[Math.abs(person.prior_sends ?? 0) % variants.length]);
 
             let hasSuccess = false;
             const deadEndpoints = new Set<string>();
