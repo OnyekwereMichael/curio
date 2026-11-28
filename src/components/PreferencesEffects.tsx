@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { MotionConfig } from 'framer-motion';
-import { usePrefersReducedMotion } from '../lib/useReducedMotionPref';
+import { useReduceMotionSetting } from '../lib/useReducedMotionPref';
 import { installGlobalFeedback } from '../lib/feedback';
 
 /**
@@ -10,7 +10,10 @@ import { installGlobalFeedback } from '../lib/feedback';
  *  - Sounds & haptics: installs the one listener that gives every button a soft tap.
  */
 export function PreferencesEffects({ children }: { children: React.ReactNode }) {
-  const reduceMotion = usePrefersReducedMotion();
+  // Only the explicit in-app toggle forces this app-wide. An OS-level setting must not silently
+  // switch off functional animations like the fact-card flip; components that choose to respect it
+  // still do so through usePrefersReducedMotion.
+  const reduceMotion = useReduceMotionSetting();
 
   useEffect(() => {
     document.documentElement.dataset.reduceMotion = reduceMotion ? 'true' : 'false';
@@ -20,5 +23,5 @@ export function PreferencesEffects({ children }: { children: React.ReactNode }) 
     installGlobalFeedback();
   }, []);
 
-  return <MotionConfig reducedMotion={reduceMotion ? 'always' : 'user'}>{children}</MotionConfig>;
+  return <MotionConfig reducedMotion={reduceMotion ? 'always' : 'never'}>{children}</MotionConfig>;
 }

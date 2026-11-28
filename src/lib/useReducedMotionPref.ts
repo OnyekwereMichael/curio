@@ -17,6 +17,11 @@ function snapshot() {
   return getReduceMotionPref() || window.matchMedia(OS_QUERY).matches;
 }
 
+/** ONLY the in-app Settings > Reduce motion toggle (ignores the OS). Re-renders live when it changes. */
+export function useReduceMotionSetting(): boolean {
+  return useSyncExternalStore(subscribePrefs, getReduceMotionPref, () => false);
+}
+
 /** OS-level prefers-reduced-motion OR the user's Settings toggle. Re-renders live when either changes. */
 export function usePrefersReducedMotion(): boolean {
   return useSyncExternalStore(subscribe, snapshot, () => false);

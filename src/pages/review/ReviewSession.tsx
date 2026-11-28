@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import { X } from 'lucide-react';
 import { AppShell } from '../../components/AppShell';
 import { Otter } from '../../components/Otter';
@@ -8,8 +9,9 @@ import { Button } from '../../components/ui/Button';
 import { QuizQuestionCard } from '../../components/QuizQuestionCard';
 import { startReviewQuiz, answerQuiz, type QuizQuestion, type QuizResult, type ReviewFilter } from '../../services/quiz';
 import { syncXpAndNotify } from '../../services/xp';
+import { fetchReviewOverview, whenLabel } from '../../services/review';
 
-type Stage = 'loading' | 'nothing' | 'intro' | 'asking' | 'done';
+type Stage = 'loading' | 'nothing' | 'error' | 'intro' | 'asking' | 'done';
 
 /** Spaced-repetition session: the server picks the due words, grades each answer and schedules the next review. */
 export function ReviewSessionPage() {
@@ -25,6 +27,9 @@ export function ReviewSessionPage() {
   const [result, setResult] = useState<QuizResult | null>(null);
   const sessionId = useRef<string | null>(null);
   const finalResult = useRef<QuizResult | null>(null);
+  // When the next review comes due, so "nothing due" and "done" can say when to come back.
+  const [nextDueAt, setNextDueAt] = useState<string | null>(null);
+  const loadNextDue = () => fetchReviewOverview().then((o) => setNextDueAt(o?.nextDueAt ?? null));
 
   useEffect(() => {
     startReviewQuiz(filter)
@@ -36,7 +41,14 @@ export function ReviewSessionPage() {
       })
       .catch((e) => {
         console.error('startQuiz(review) failed', e);
-        setStage('nothing');
+        // "Nothing to quiz" is a normal empty state; anything else (network, signed out) is a real error.
+        const msg = e instanceof Error ? e.message : '';
+        if (/nothing to quiz|already done/i.test(msg)) {
+          loadNextDue();
+          setStage('nothing');
+        } else {
+          setStage('error');
+        }
       });
   }, [filter]);
 
@@ -52,6 +64,7 @@ export function ReviewSessionPage() {
       setResult(finalResult.current);
       setStage('done');
       syncXpAndNotify();
+      loadNextDue();
     } else {
       setIndex((i) => i + 1);
     }
@@ -77,6 +90,8 @@ export function ReviewSessionPage() {
           </div>
         )}
 
+        {/* Each stage fades in, so moving between them feels like one flow instead of a jump. */}
+        <motion.div key={stage} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.22 }} className="flex-1 flex flex-col">
         {stage === 'loading' && (
           <div className="flex-1 flex flex-col items-center justify-center text-center gap-3">
             <Otter mood="thinking" size={72} breathe />
@@ -88,10 +103,28 @@ export function ReviewSessionPage() {
           <div className="flex-1 flex flex-col items-center justify-center text-center gap-3">
             <Otter mood="sleepy" size={88} />
             <h1 className="font-display text-title font-bold text-ink-900">All caught up</h1>
-            <p className="text-sm text-ink-500 max-w-xs">Nothing is due today. Save a few more words or facts to build your review queue.</p>
+            <p className="text-sm text-ink-500 max-w-xs">
+              {nextDueAt
+                ? `Nothing is due right now. Your next review is ${whenLabel(nextDueAt)}.`
+                : 'Nothing is due right now. Save a few more words or facts to build your review.'}
+            </p>
             <Button onClick={() => navigate('/collection')} className="mt-2">
               Back to my pouch
             </Button>
+          </div>
+        )}
+
+        {stage === 'error' && (
+          <div className="flex-1 flex flex-col items-center justify-center text-center gap-3">
+            <Otter mood="supportive" size={88} />
+            <h1 className="font-display text-title font-bold text-ink-900">Couldn't start your review</h1>
+            <p className="text-sm text-ink-500 max-w-xs">Check your connection and try again.</p>
+            <Button onClick={() => window.location.reload()} className="mt-2">
+              Try again
+            </Button>
+            <button onClick={() => navigate('/collection')} className="text-sm text-ink-500 hover:text-ink-900 font-ui">
+              Back to my pouch
+            </button>
           </div>
         )}
 
@@ -134,11 +167,13 @@ export function ReviewSessionPage() {
               Ones you got right come back later; the ones you missed return tomorrow.
               {result && result.xp > 0 ? ` +${result.xp} XP.` : ''}
             </p>
+            {nextDueAt && <p className="text-xs font-semibold text-gold-700 bg-gold-50 px-3 py-1.5 rounded-tag">Next review {whenLabel(nextDueAt)}</p>}
             <Button onClick={() => navigate('/collection')} className="w-full">
               Back to my pouch
             </Button>
           </div>
         )}
+        </motion.div>
       </div>
     </AppShell>
   );
