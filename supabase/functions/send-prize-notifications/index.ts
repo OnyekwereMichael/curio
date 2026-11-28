@@ -60,8 +60,28 @@ async function sendEmail(to: string, subject: string, html: string): Promise<boo
   return res.ok;
 }
 
-Deno.serve(async () => {
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+
+Deno.serve(async (req) => {
   try {
+    // Only the scheduled job may run this. It presents a secret kept in Supabase Vault, which the
+    // database checks. Fails closed on any error.
+    const { data: authorised } = await supabase.rpc("check_cron_secret", {
+      p_secret: req.headers.get("x-cron-secret"),
+    });
+    if (authorised !== true) return json({ error: "Unauthorized" }, 401);
+
+    // ?dry_run=1 counts what is waiting without claiming or sending anything.
+    if (new URL(req.url).searchParams.get("dry_run") === "1") {
+      const { count, error: cErr } = await supabase
+        .from("prize_notifications")
+        .select("id", { count: "exact", head: true })
+        .eq("status", "pending");
+      if (cErr) throw cErr;
+      return json({ dry_run: true, pending: count ?? 0 });
+    }
+
     const { data: batch, error } = await supabase.rpc("claim_prize_notifications", { p_limit: 50 });
     if (error) throw error;
     const items = (batch ?? []) as Outbox[];

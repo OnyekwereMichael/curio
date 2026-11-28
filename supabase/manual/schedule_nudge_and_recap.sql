@@ -42,3 +42,4 @@ $$);
 -- admin's session (dashboard buttons) or the x-cron-secret header below. Anyone else gets 403.
 -- Jobs: reengagement-push-daily (09:00), reengagement-email-daily (10:00), setup-reminders-daily (11:00).
 -- daily-reminder-fact (10:00 UTC) now calls send-daily-fact-notification with the Vault cron secret (applied to production); the old job embedded a Supabase secret key in its command text.
+-- prize-notifications-dispatch (every 5 min) now sends the Vault cron secret; send-prize-notifications refuses callers without it (applied to production).
