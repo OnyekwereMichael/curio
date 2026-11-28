@@ -133,80 +133,57 @@ Deno.serve(async (req) => {
             });
         }
 
-        // Allow optional "days" param override from admin dashboard
         const url = new URL(req.url);
         const inactiveDays = parseInt(url.searchParams.get("days") ?? "1", 10);
+        const dryRun = url.searchParams.get("dry_run") === "1";
+
+        // The database decides who may be contacted and reserves them in the same step, so a retry or
+        // an overlapping run can never contact anyone twice.
+        const { data: plan, error: planError } = await supabase.rpc("claim_outreach", {
+            p_channel: "reengage_email",
+            p_days: inactiveDays,
+            p_claim: !dryRun,
+        });
+        if (planError) throw planError;
+
+        const skippedBreakdown: Record<string, number> = plan.skipped ?? {};
+        const skipped = Object.values(skippedBreakdown).reduce((a, b) => a + b, 0);
+        const people: any[] = plan.eligible ?? [];
+
+        if (dryRun) {
+            return new Response(
+                JSON.stringify({ dry_run: true, would_send: people.length, skipped, skipped_breakdown: skippedBreakdown, total_eligible: plan.audience }),
+                { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+            );
+        }
 
         const today = new Date().toISOString().split("T")[0];
-        const cutoff = new Date();
-        cutoff.setDate(cutoff.getDate() - inactiveDays);
-
-        // Get today's word for personalisation
-        const { data: word } = await supabase
-            .from("words")
-            .select("word")
-            .eq("publish_date", today)
-            .maybeSingle();
-
-        // 1. Fetch public.users profiles that meet the criteria
-        const { data: profiles, error: profileError } = await supabase
-            .from("users")
-            .select("*")
-            .or(`last_seen_at.is.null,last_seen_at.lt.${cutoff.toISOString()}`);
-
-        if (profileError) throw profileError;
-
-        // 2. Fetch auth.users to get accurate emails and metadata
-        const { data: authData, error: authError } = await supabase.auth.admin.listUsers();
-        if (authError) throw authError;
-
-        const authUsersMap = new Map();
-        (authData?.users || []).forEach((u) => authUsersMap.set(u.id, u));
+        const { data: word } = await supabase.from("words").select("word").eq("publish_date", today).maybeSingle();
 
         let sent = 0;
-        let skipped = 0;
         let failed = 0;
+        const failedLogIds: number[] = [];
 
-        for (const profile of profiles ?? []) {
-            const authUser = authUsersMap.get(profile.id);
-            const userEmail = profile.email || authUser?.email;
-            
-            if (!userEmail) { skipped++; continue; }
-
-            // Skip if already emailed within 2 days (prevents drip spam)
-            if (profile.reengagement_email_sent_at) {
-                const lastSent = new Date(profile.reengagement_email_sent_at).getTime();
-                const daysAgo = (Date.now() - lastSent) / (1000 * 3600 * 24);
-                if (daysAgo < 2) { skipped++; continue; }
-            }
-
-            const firstName = profile.first_name || authUser?.user_metadata?.first_name || profile.full_name?.split(" ")[0] || authUser?.user_metadata?.full_name?.split(" ")[0] || "there";
-            const html = buildEmailHtml(firstName, word?.word);
+        for (const p of people) {
+            const html = buildEmailHtml(p.name || "there", word?.word);
             const subject = word?.word
                 ? `"${word.word}" is waiting for you on Curi 📖`
                 : "Come back to Curi — new words are waiting for you";
 
-            const ok = await sendEmail(userEmail, subject, html);
-
-            if (ok) {
-                await supabase
-                    .from("users")
-                    .update({ reengagement_email_sent_at: new Date().toISOString() })
-                    .eq("id", profile.id);
+            if (await sendEmail(p.email, subject, html)) {
+                await supabase.from("users").update({ reengagement_email_sent_at: new Date().toISOString() }).eq("id", p.user_id);
                 sent++;
             } else {
                 failed++;
+                failedLogIds.push(p.log_id);
             }
         }
 
+        // A failed send shouldn't use up the person's allowance.
+        if (failedLogIds.length > 0) await supabase.rpc("release_outreach", { p_log_ids: failedLogIds });
+
         return new Response(
-            JSON.stringify({
-                sent,
-                skipped,
-                failed,
-                total_eligible: profiles?.length ?? 0,
-                inactive_threshold_days: inactiveDays,
-            }),
+            JSON.stringify({ sent, skipped, skipped_breakdown: skippedBreakdown, failed, total_eligible: plan.audience, inactive_threshold_days: inactiveDays }),
             { headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
     } catch (err: any) {

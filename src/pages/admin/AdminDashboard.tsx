@@ -110,6 +110,35 @@ function formatDate(dateString?: string | null) {
   });
 }
 
+interface OutreachResult {
+  sent: number;
+  skipped: number;
+  failed?: number;
+  total_eligible: number;
+  skipped_breakdown?: Record<string, number>;
+}
+
+const SKIP_REASONS: Record<string, string> = {
+  recent: 'contacted too recently',
+  weekly_cap: 'already at the 2-per-week limit',
+  paused: 'paused after 4 unanswered emails',
+  lifetime_cap: 'reached the 6-reminder limit',
+  no_contact: 'no email address',
+};
+
+/** "12 skipped (12 contacted too recently)" so it is clear WHY people were left out. */
+function skippedText(r: OutreachResult): React.ReactNode {
+  if (!r.skipped) return <>nobody skipped</>;
+  const parts = Object.entries(r.skipped_breakdown ?? {})
+    .map(([k, n]) => `${n} ${SKIP_REASONS[k] ?? k}`)
+    .join(', ');
+  return (
+    <>
+      <strong>{r.skipped}</strong> skipped{parts ? ` (${parts})` : ''}
+    </>
+  );
+}
+
 export function AdminDashboard() {
   const navigate = useNavigate();
   const [users, setUsers] = useState<UserRecord[]>([]);
@@ -127,13 +156,13 @@ export function AdminDashboard() {
   // Re-engagement state
   const [sendingPush, setSendingPush] = useState(false);
   const [sendingEmail, setSendingEmail] = useState(false);
-  const [reengagePushResult, setReengagePushResult] = useState<{ sent: number; skipped: number; total_eligible: number } | null>(null);
-  const [reengageEmailResult, setReengageEmailResult] = useState<{ sent: number; skipped: number; total_eligible: number } | null>(null);
+  const [reengagePushResult, setReengagePushResult] = useState<OutreachResult | null>(null);
+  const [reengageEmailResult, setReengageEmailResult] = useState<OutreachResult | null>(null);
   const [reengageError, setReengageError] = useState<string | null>(null);
 
   // Setup Reminders state
   const [sendingSetup, setSendingSetup] = useState(false);
-  const [setupResult, setSetupResult] = useState<{ sent: number; skipped: number; total_eligible: number } | null>(null);
+  const [setupResult, setSetupResult] = useState<OutreachResult | null>(null);
   const [setupError, setSetupError] = useState<string | null>(null);
 
   // Feedback state
@@ -600,7 +629,7 @@ export function AdminDashboard() {
             <div className="flex items-center gap-2 text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-xl px-3.5 py-2.5">
               <Check size={14} className="text-amber-700 shrink-0" />
               <span>
-                Push sent: <strong>{reengagePushResult.sent}</strong> delivered · <strong>{reengagePushResult.skipped}</strong> skipped (already notified) · <strong>{reengagePushResult.total_eligible}</strong> eligible
+                Push sent to <strong>{reengagePushResult.sent}</strong> · {skippedText(reengagePushResult)} · <strong>{reengagePushResult.total_eligible}</strong> inactive
               </span>
             </div>
           )}
@@ -608,7 +637,7 @@ export function AdminDashboard() {
             <div className="flex items-center gap-2 text-xs text-rose-900 bg-rose-50 border border-rose-200 rounded-xl px-3.5 py-2.5">
               <Check size={14} className="text-rose-700 shrink-0" />
               <span>
-                Email sent: <strong>{reengageEmailResult.sent}</strong> delivered · <strong>{reengageEmailResult.skipped}</strong> skipped (already emailed) · <strong>{reengageEmailResult.total_eligible}</strong> eligible
+                Email sent to <strong>{reengageEmailResult.sent}</strong> · {skippedText(reengageEmailResult)} · <strong>{reengageEmailResult.total_eligible}</strong> inactive
               </span>
             </div>
           )}
@@ -619,14 +648,14 @@ export function AdminDashboard() {
               <Bell size={13} className="shrink-0 mt-0.5 text-amber-700" />
               <div>
                 <p className="font-semibold mb-0.5">Push Notification</p>
-                <p className="text-amber-800 leading-6">Targets users inactive for <strong>1+ day</strong> with push notifications enabled. Auto-scheduled daily via pg_cron.</p>
+                <p className="text-amber-800 leading-6">Targets users inactive for <strong>1+ day</strong> with push enabled. At most <strong>2 per user in any 7 days</strong>, at least 2 days apart. Runs automatically every day.</p>
               </div>
             </div>
             <div className="flex items-start gap-2.5 p-3 bg-rose-50/60 border border-rose-100 rounded-xl text-xs text-rose-900">
               <Mail size={13} className="shrink-0 mt-0.5 text-rose-700" />
               <div>
                 <p className="font-semibold mb-0.5">Email (via Resend)</p>
-                <p className="text-rose-800 leading-6">Targets users inactive for <strong>1+ day</strong>. Will not email the same user more than once every 2 days. Requires <code>RESEND_API_KEY</code> secret.</p>
+                <p className="text-rose-800 leading-6">Targets users inactive for <strong>1+ day</strong>. At most <strong>2 per user in any 7 days</strong>, at least 3 days apart, and paused for 30 days after 4 emails with no visit. Runs automatically every day.</p>
               </div>
             </div>
           </div>
@@ -669,7 +698,7 @@ export function AdminDashboard() {
             <div className="flex items-center gap-2 text-xs text-sky-900 bg-sky-50 border border-sky-200 rounded-xl px-3.5 py-2.5">
               <Check size={14} className="text-sky-700 shrink-0" />
               <span>
-                Reminders sent: <strong>{setupResult.sent}</strong> delivered · <strong>{setupResult.skipped}</strong> skipped (already sent within 24h) · <strong>{setupResult.total_eligible}</strong> eligible
+                Reminders sent to <strong>{setupResult.sent}</strong> · {skippedText(setupResult)} · <strong>{setupResult.total_eligible}</strong> still need setup
               </span>
             </div>
           )}
@@ -679,7 +708,7 @@ export function AdminDashboard() {
               <ShieldCheck size={13} className="shrink-0 mt-0.5 text-sky-700" />
               <div>
                 <p className="font-semibold mb-0.5">Spam Protection</p>
-                <p className="text-sky-800">Capped at a maximum of <strong>5 emails total</strong> per user. Minimum of 24 hours between reminders.</p>
+                <p className="text-sky-800">At most <strong>2 emails per user in any 7 days</strong>, at least 3 days apart, and <strong>6 in total</strong>. Runs automatically every day, so pressing the button again just skips anyone already reminded.</p>
               </div>
             </div>
           </div>

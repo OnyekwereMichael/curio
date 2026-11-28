@@ -43,3 +43,4 @@ $$);
 -- Jobs: reengagement-push-daily (09:00), reengagement-email-daily (10:00), setup-reminders-daily (11:00).
 -- daily-reminder-fact (10:00 UTC) now calls send-daily-fact-notification with the Vault cron secret (applied to production); the old job embedded a Supabase secret key in its command text.
 -- prize-notifications-dispatch (every 5 min) now sends the Vault cron secret; send-prize-notifications refuses callers without it (applied to production).
+-- Outreach limits (applied to production, migration 20261128140000): every email/push is logged in outreach_log; claim_outreach() decides who may be contacted (re-engagement email: 3+ days apart, max 2 per 7 days, paused 30 days after 4 unanswered; push: 2+ days apart, max 2 per 7 days; setup email: 3+ days apart, max 2 per 7 days, max 6 total). The three send functions and the daily cron jobs all go through it.

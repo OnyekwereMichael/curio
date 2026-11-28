@@ -156,70 +156,49 @@ Deno.serve(async (req) => {
             });
         }
 
-        // 1. Fetch public.users profiles that meet the criteria (missing install OR notifications)
-        // Also limit to setup_reminder_count < 5
-        const { data: profiles, error: profileError } = await supabase
-            .from("users")
-            .select("*")
-            .or(`installed.eq.false,notifications_enabled.eq.false`)
-            .lt('setup_reminder_count', 5);
+        const dryRun = new URL(req.url).searchParams.get("dry_run") === "1";
 
-        if (profileError) throw profileError;
+        // The database decides who may be contacted and reserves them in the same step, so a retry or
+        // an overlapping run can never contact anyone twice.
+        const { data: plan, error: planError } = await supabase.rpc("claim_outreach", {
+            p_channel: "setup_email",
+            p_days: 1,
+            p_claim: !dryRun,
+        });
+        if (planError) throw planError;
 
-        // 2. Fetch auth.users to get accurate emails and metadata
-        const { data: authData, error: authError } = await supabase.auth.admin.listUsers();
-        if (authError) throw authError;
+        const skippedBreakdown: Record<string, number> = plan.skipped ?? {};
+        const skipped = Object.values(skippedBreakdown).reduce((a, b) => a + b, 0);
+        const people: any[] = plan.eligible ?? [];
 
-        const authUsersMap = new Map();
-        (authData?.users || []).forEach((u) => authUsersMap.set(u.id, u));
+        if (dryRun) {
+            return new Response(
+                JSON.stringify({ dry_run: true, would_send: people.length, skipped, skipped_breakdown: skippedBreakdown, total_eligible: plan.audience }),
+                { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+            );
+        }
 
         let sent = 0;
-        let skipped = 0;
         let failed = 0;
+        const failedLogIds: number[] = [];
 
-        for (const profile of profiles ?? []) {
-            const authUser = authUsersMap.get(profile.id);
-            const userEmail = profile.email || authUser?.email;
-            
-            if (!userEmail) { skipped++; continue; }
+        for (const p of people) {
+            const html = buildEmailHtml(p.name || "there", p.installed === false, p.notifications === false);
 
-            // Skip if already emailed within 1 day (24 hours)
-            if (profile.setup_reminder_sent_at) {
-                const lastSent = new Date(profile.setup_reminder_sent_at).getTime();
-                const hoursAgo = (Date.now() - lastSent) / (1000 * 3600);
-                if (hoursAgo < 24) { skipped++; continue; }
-            }
-
-            const firstName = profile.first_name || authUser?.user_metadata?.first_name || profile.full_name?.split(" ")[0] || authUser?.user_metadata?.full_name?.split(" ")[0] || "there";
-            const missingInstall = profile.installed === false;
-            const missingNotifications = profile.notifications_enabled === false;
-            
-            const html = buildEmailHtml(firstName, missingInstall, missingNotifications);
-            const subject = "Complete your Curi setup";
-
-            const ok = await sendEmail(userEmail, subject, html);
-
-            if (ok) {
-                await supabase
-                    .from("users")
-                    .update({ 
-                        setup_reminder_sent_at: new Date().toISOString(),
-                        setup_reminder_count: (profile.setup_reminder_count || 0) + 1
-                    })
-                    .eq("id", profile.id);
+            if (await sendEmail(p.email, "Complete your Curi setup", html)) {
+                await supabase.from("users").update({ setup_reminder_sent_at: new Date().toISOString() }).eq("id", p.user_id);
                 sent++;
             } else {
                 failed++;
+                failedLogIds.push(p.log_id);
             }
         }
 
+        // A failed send shouldn't use up the person's allowance.
+        if (failedLogIds.length > 0) await supabase.rpc("release_outreach", { p_log_ids: failedLogIds });
+
         return new Response(
-            JSON.stringify({
-                sent,
-                skipped,
-                failed,
-                total_eligible: profiles?.length ?? 0
-            }),
+            JSON.stringify({ sent, skipped, skipped_breakdown: skippedBreakdown, failed, total_eligible: plan.audience }),
             { headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
     } catch (err: any) {

@@ -63,68 +63,52 @@ Deno.serve(async (req) => {
     }
 
     try {
-        // Allow an optional "days" query param so the admin dashboard can override threshold
         const url = new URL(req.url);
         const inactiveDays = parseInt(url.searchParams.get("days") ?? "1", 10);
+        const dryRun = url.searchParams.get("dry_run") === "1";
+
+        // The database decides who may be contacted and reserves them in the same step, so a retry or
+        // an overlapping run can never contact anyone twice.
+        const { data: plan, error: planError } = await supabase.rpc("claim_outreach", {
+            p_channel: "reengage_push",
+            p_days: inactiveDays,
+            p_claim: !dryRun,
+        });
+        if (planError) throw planError;
+
+        const skippedBreakdown: Record<string, number> = plan.skipped ?? {};
+        const skipped = Object.values(skippedBreakdown).reduce((a, b) => a + b, 0);
+        const people: any[] = plan.eligible ?? [];
+
+        if (dryRun) {
+            return new Response(
+                JSON.stringify({ dry_run: true, would_send: people.length, skipped, skipped_breakdown: skippedBreakdown, total_eligible: plan.audience }),
+                { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+            );
+        }
 
         const today = new Date().toISOString().split("T")[0];
-
-        // Get today's word — personalise the nudge if possible
-        const { data: word } = await supabase
-            .from("words")
-            .select("word")
-            .eq("publish_date", today)
-            .maybeSingle();
-
-        const notificationTitle = "We miss you on Curi 👋";
-        const notificationBody = word
-            ? `Today's word is "${word.word}" — come back and discover it!`
-            : "You've been away a while. Open Curi to catch up on new words and facts.";
-
-        // Target only users who:
-        //  1. Have push notifications enabled
-        //  2. Have a valid push subscription token
-        //  3. Haven't been seen for at least `inactiveDays` days
-        //  4. Haven't already received a re-engagement push today
-        const cutoff = new Date();
-        cutoff.setDate(cutoff.getDate() - inactiveDays);
-
-        const { data: users, error } = await supabase
-            .from("users")
-            .select("id, notification_token, reengagement_push_sent_at")
-            .eq("notifications_enabled", true)
-            .not("notification_token", "is", null)
-            .or(`last_seen_at.is.null,last_seen_at.lt.${cutoff.toISOString()}`);
-
-        if (error) throw error;
+        const { data: word } = await supabase.from("words").select("word").eq("publish_date", today).maybeSingle();
 
         const payload = JSON.stringify({
-            title: notificationTitle,
-            body: notificationBody,
+            title: "We miss you on Curi 👋",
+            body: word
+                ? `Today's word is "${word.word}" — come back and discover it!`
+                : "You've been away a while. Open Curi to catch up on new words and facts.",
             url: "/home",
         });
 
         let sent = 0;
-        let skipped = 0;
         let failed = 0;
         let cleaned = 0;
+        const failedLogIds: number[] = [];
 
-        for (const user of users ?? []) {
-            // Skip if we already sent a re-engagement push within the last 24 hours
-            if (user.reengagement_push_sent_at) {
-                const lastSent = new Date(user.reengagement_push_sent_at).getTime();
-                const hoursAgo = (Date.now() - lastSent) / (1000 * 3600);
-                if (hoursAgo < 24) {
-                    skipped++;
-                    continue;
-                }
+        for (const person of people) {
+            const tokens: any[] = Array.isArray(person.token) ? person.token : person.token ? [person.token] : [];
+            if (tokens.length === 0) {
+                failedLogIds.push(person.log_id);
+                continue;
             }
-
-            const tokens = Array.isArray(user.notification_token) 
-              ? user.notification_token 
-              : (user.notification_token ? [user.notification_token] : []);
-              
-            if (tokens.length === 0) continue;
 
             let hasSuccess = false;
             const deadEndpoints = new Set<string>();
@@ -140,44 +124,32 @@ Deno.serve(async (req) => {
                         deadEndpoints.add(token.endpoint);
                         cleaned++;
                     } else {
-                        console.error(`Re-engagement push failed for ${user.id} on endpoint ${token.endpoint}:`, err.message);
+                        console.error(`Re-engagement push failed for ${person.user_id} on endpoint ${token.endpoint}:`, err.message);
                     }
                 }
             }
-            
+
             if (hasSuccess) {
-                await supabase
-                    .from("users")
-                    .update({ reengagement_push_sent_at: new Date().toISOString() })
-                    .eq("id", user.id);
+                await supabase.from("users").update({ reengagement_push_sent_at: new Date().toISOString() }).eq("id", person.user_id);
+            } else {
+                failedLogIds.push(person.log_id);
             }
 
             if (deadEndpoints.size > 0) {
                 const newTokens = tokens.filter((t: any) => !deadEndpoints.has(t.endpoint));
-                
                 if (newTokens.length === 0) {
-                    await supabase
-                        .from("users")
-                        .update({ notifications_enabled: false, notification_token: null })
-                        .eq("id", user.id);
+                    await supabase.from("users").update({ notifications_enabled: false, notification_token: null }).eq("id", person.user_id);
                 } else {
-                    await supabase
-                        .from("users")
-                        .update({ notification_token: newTokens })
-                        .eq("id", user.id);
+                    await supabase.from("users").update({ notification_token: newTokens }).eq("id", person.user_id);
                 }
             }
         }
 
+        // A failed send shouldn't use up the person's allowance.
+        if (failedLogIds.length > 0) await supabase.rpc("release_outreach", { p_log_ids: failedLogIds });
+
         return new Response(
-            JSON.stringify({
-                sent,
-                skipped,
-                failed,
-                cleaned,
-                total_eligible: users?.length ?? 0,
-                inactive_threshold_days: inactiveDays,
-            }),
+            JSON.stringify({ sent, skipped, skipped_breakdown: skippedBreakdown, failed, cleaned, total_eligible: plan.audience, inactive_threshold_days: inactiveDays }),
             { headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
     } catch (err: any) {
