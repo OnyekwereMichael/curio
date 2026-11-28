@@ -8,10 +8,41 @@ const FROM_EMAIL = Deno.env.get("RESEND_FROM_EMAIL") ?? "business@curio.app";
 
 const supabase = createClient(SUPABASE_URL, SERVICE_ROLE_KEY);
 
-const corsHeaders = {
-    "Access-Control-Allow-Origin": "*",
-    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-};
+// Echo back whatever headers the browser's preflight asks for. A fixed list breaks whenever
+// supabase-js starts sending a new x-supabase-* header ("Failed to send a request to the Edge Function").
+function buildCors(req: Request) {
+    return {
+        "Access-Control-Allow-Origin": "*",
+        "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+        "Access-Control-Allow-Headers":
+            req.headers.get("Access-Control-Request-Headers") ??
+            "authorization, x-client-info, apikey, content-type",
+        "Access-Control-Max-Age": "86400",
+    };
+}
+
+// Who may trigger a send: an admin signed in to the dashboard, or the scheduled job (which presents
+// the secret kept in Supabase Vault, checked inside the database). Anyone else is refused.
+async function isAuthorised(req: Request): Promise<boolean> {
+    try {
+        const cronSecret = req.headers.get("x-cron-secret");
+        if (cronSecret) {
+            const { data } = await supabase.rpc("check_cron_secret", { p_secret: cronSecret });
+            return data === true;
+        }
+        const authHeader = req.headers.get("Authorization");
+        if (!authHeader) return false;
+        const { data: userData, error } = await supabase.auth.getUser(authHeader.replace("Bearer ", ""));
+        if (error || !userData?.user) return false;
+        const asCaller = createClient(SUPABASE_URL, Deno.env.get("SUPABASE_ANON_KEY")!, {
+            global: { headers: { Authorization: authHeader } },
+        });
+        const { data: isAdmin, error: adminErr } = await asCaller.rpc("is_admin");
+        return !adminErr && isAdmin === true;
+    } catch {
+        return false;
+    }
+}
 
 async function sendEmail(to: string, subject: string, html: string): Promise<boolean> {
     const res = await fetch("https://api.resend.com/emails", {
@@ -105,8 +136,16 @@ function buildEmailHtml(firstName: string, missingInstall: boolean, missingNotif
 }
 
 Deno.serve(async (req) => {
+    const corsHeaders = buildCors(req);
     if (req.method === "OPTIONS") {
         return new Response("ok", { headers: corsHeaders });
+    }
+
+    if (!(await isAuthorised(req))) {
+        return new Response(JSON.stringify({ error: "Admins only" }), {
+            status: 403,
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
     }
 
     try {

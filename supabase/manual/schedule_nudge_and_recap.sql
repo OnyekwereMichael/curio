@@ -36,3 +36,8 @@ select cron.schedule('weekly-recap-hourly', '0 * * * *', $$
     body := '{}'::jsonb
   )
 $$);
+
+-- ── Admin send functions: cron now authenticates with the Vault secret (applied to production) ──
+-- send-reengagement-email / send-reengagement-notifications / send-setup-reminders accept either an
+-- admin's session (dashboard buttons) or the x-cron-secret header below. Anyone else gets 403.
+-- Jobs: reengagement-push-daily (09:00), reengagement-email-daily (10:00), setup-reminders-daily (11:00).
