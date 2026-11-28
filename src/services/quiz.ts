@@ -80,6 +80,21 @@ export function startReviewQuiz(filter: ReviewFilter = 'all'): Promise<QuizSessi
   return begin('start_review_quiz', { p_filter: filter });
 }
 
+/** Mirrors public._leave_lock_seconds(); the server is the authority, this is only for copy. */
+export const LEAVE_LOCK_SECONDS = 600;
+export const LEAVE_LOCK_LABEL = '10 minutes';
+
+/**
+ * Tells the server the person left the app during an open word/fact check. The server ends that
+ * attempt and locks the item; the returned seconds feed the usual "try again in" countdown.
+ */
+export async function flagQuizLeave(sessionId: string): Promise<number> {
+  const { data, error } = await supabase.rpc('flag_quiz_leave', { p_session: sessionId });
+  if (error) throw new Error(error.message);
+  const res = data as { flagged: boolean; retry_seconds?: number };
+  return res.flagged ? (res.retry_seconds ?? LEAVE_LOCK_SECONDS) : 0;
+}
+
 /** Starts the right check for a word or a fact, so callers don't branch on the item type. */
 export function startItemQuiz(itemType: 'word' | 'fact', id: string): Promise<QuizSession> {
   return itemType === 'fact' ? startFactQuiz(id) : startQuiz('learn', id);
