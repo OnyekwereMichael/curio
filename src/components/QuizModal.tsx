@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
+import { Otter } from './Otter';
 import { QuizQuestionCard } from './QuizQuestionCard';
 import { Button } from './ui/Button';
 import { Modal } from './ui/Modal';
-import { startItemQuiz, answerQuiz, CooldownError, type QuizQuestion, type QuizResult } from '../services/quiz';
+import { startItemQuiz, answerQuiz, flagQuizLeave, CooldownError, LEAVE_LOCK_LABEL, LEAVE_LOCK_SECONDS, type QuizQuestion, type QuizResult } from '../services/quiz';
 import { latestXpEventAt, syncXpAndNotify, xpLinesSince, xpReasonMessage, type XpLine } from '../services/xp';
 import { useSaveItem } from '../hooks/useSaveItem';
 import { track } from '../lib/analytics';
@@ -21,7 +22,7 @@ interface Props {
   onFailed?: (retrySeconds: number) => void;
 }
 
-type Phase = 'loading' | 'asking' | 'passed' | 'failed' | 'cooldown' | 'error';
+type Phase = 'loading' | 'asking' | 'passed' | 'failed' | 'cooldown' | 'flagged' | 'error';
 
 const COPY: Record<ItemType, { dialog: string; passed: string; passedNoXp: string; failed: string }> = {
   word: {
@@ -89,6 +90,46 @@ export function QuizModal({ itemType, itemId, name, onClose, onPassed, onFailed 
       cancelled = true;
     };
   }, [itemType, itemId, name]);
+
+  // Looking something up elsewhere defeats the point of a recall check. If the person leaves while the
+  // questions are open (tab hidden, app switched, or the window left for more than a couple of seconds),
+  // the server ends this attempt and locks the item for a few minutes.
+  const flagging = useRef(false);
+  useEffect(() => {
+    if (phase !== 'asking') return;
+    let graceTimer: ReturnType<typeof setTimeout> | undefined;
+
+    const flag = () => {
+      if (flagging.current || !sessionId.current) return;
+      flagging.current = true;
+      setPhase('flagged');
+      flagQuizLeave(sessionId.current)
+        .then((seconds) => onFailed?.(seconds || LEAVE_LOCK_SECONDS))
+        .catch(() => onFailed?.(LEAVE_LOCK_SECONDS));
+    };
+    const onHidden = () => {
+      if (document.visibilityState === 'hidden') flag();
+    };
+    const onBlur = () => {
+      clearTimeout(graceTimer);
+      graceTimer = setTimeout(() => {
+        if (!document.hasFocus()) flag();
+      }, 2000);
+    };
+    const onFocus = () => clearTimeout(graceTimer);
+
+    document.addEventListener('visibilitychange', onHidden);
+    window.addEventListener('pagehide', flag);
+    window.addEventListener('blur', onBlur);
+    window.addEventListener('focus', onFocus);
+    return () => {
+      clearTimeout(graceTimer);
+      document.removeEventListener('visibilitychange', onHidden);
+      window.removeEventListener('pagehide', flag);
+      window.removeEventListener('blur', onBlur);
+      window.removeEventListener('focus', onFocus);
+    };
+  }, [phase, onFailed]);
 
   async function grade(option: string) {
     const graded = await answerQuiz(sessionId.current!, questions[step].idx, option, questions[step].token);
@@ -191,6 +232,25 @@ export function QuizModal({ itemType, itemId, name, onClose, onPassed, onFailed 
             {saveToReview}
             <Button onClick={onClose} className="w-full min-h-11">
               Continue
+            </Button>
+          </div>
+        )}
+
+        {phase === 'flagged' && (
+          <div className="flex flex-col items-center gap-3 py-4 text-center" role="alert">
+            <Otter mood="supportive" size={88} />
+            <p className="font-display text-xl font-bold text-ink-900">We paused this check</p>
+            <p className="text-sm text-ink-500 leading-relaxed">
+              It looks like you stepped away from Curi while your questions were open. These checks are about what you can
+              recall, so we keep them to this screen. Looking things up in the middle would only cheat you out of
+              really learning {itemType === 'fact' ? 'this fact' : name}.
+            </p>
+            <p className="text-sm text-ink-900 font-medium">
+              Take another look at the {itemType === 'fact' ? 'fact' : 'word'}, then try again in {LEAVE_LOCK_LABEL}.
+              No XP was lost, and this won't count as a failed check.
+            </p>
+            <Button onClick={onClose} className="w-full min-h-11">
+              Got it
             </Button>
           </div>
         )}

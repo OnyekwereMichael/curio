@@ -57,12 +57,33 @@ export function getReduceMotionPref(): boolean {
   }
 }
 
+// Subscribers hear about changes right away (same tab) and via the `storage` event (other tabs),
+// so a toggle in Settings takes effect everywhere without a refresh.
+const prefListeners = new Set<() => void>();
+
+export function subscribePrefs(listener: () => void): () => void {
+  prefListeners.add(listener);
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === REDUCE_MOTION_KEY || e.key === SOUNDS_HAPTICS_KEY) listener();
+  };
+  window.addEventListener('storage', onStorage);
+  return () => {
+    prefListeners.delete(listener);
+    window.removeEventListener('storage', onStorage);
+  };
+}
+
+function notifyPrefs() {
+  prefListeners.forEach((l) => l());
+}
+
 export function setReduceMotionPref(enabled: boolean) {
   try {
     localStorage.setItem(REDUCE_MOTION_KEY, enabled ? '1' : '0');
   } catch {
-    // ignore
+    // ignore: the in-memory notification below still updates this session
   }
+  notifyPrefs();
 }
 
 export function getSoundsHapticsPref(): boolean {
@@ -80,6 +101,7 @@ export function setSoundsHapticsPref(enabled: boolean) {
   } catch {
     // ignore
   }
+  notifyPrefs();
 }
 
 const LAST_VISIT_KEY = 'curi_last_visit_at';

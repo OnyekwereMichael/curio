@@ -8,6 +8,7 @@ import { createMilestoneImage, shareMilestone } from '../lib/milestoneShare';
 import { syncXpAndNotify } from '../services/xp';
 import { startQuiz, answerQuiz, type QuizQuestion, type QuizResult } from '../services/quiz';
 import { MascotCompanion } from './MascotCompanion';
+import { feedback as uiFeedback } from '../lib/feedback';
 
 interface Props {
     currentStreak: number;
@@ -184,6 +185,14 @@ export function DailyQuiz({ currentStreak, commitStreak }: Props) {
         setShareState(result === 'shared' || result === 'copied' ? result : 'idle');
     }
 
+    // Closing the streak panel lands on "Done for today" right away, with no refresh needed.
+    function handleDone() {
+        setPersistedScore(correctCount);
+        setDayFinished(false);
+        setShareState('idle');
+        setState('already-done');
+    }
+
     // Questions are built and graded on the server; the client never holds the answers.
     const [allQuestions, setAllQuestions] = useState<QuizQuestion[]>([]);
     const [startError, setStartError] = useState<string | null>(null);
@@ -246,6 +255,9 @@ export function DailyQuiz({ currentStreak, commitStreak }: Props) {
     async function gradeAnswer(option: string) {
         const graded = await answerQuiz(sessionId.current!, allQuestions[answeredCount].idx, option, allQuestions[answeredCount].token);
         if (graded.done) setResult(graded.result);
+        // Sound and buzz land the instant the answer is graded, not after the pause.
+        if (graded.correct) uiFeedback.correct();
+        else uiFeedback.wrong();
         return { correct: graded.correct, correctAnswer: graded.correct_answer };
     }
 
@@ -257,6 +269,7 @@ export function DailyQuiz({ currentStreak, commitStreak }: Props) {
 
         if (newAnsweredCount === allQuestions.length) {
             setState('completed');
+            setTimeout(() => uiFeedback.celebrate(), 450);
             // The server already saved the score and awarded XP; this refreshes the streak and XP display.
             await commitStreak();
             await syncXpAndNotify();
@@ -465,7 +478,7 @@ export function DailyQuiz({ currentStreak, commitStreak }: Props) {
                             >
                                 {shareState === 'working' ? 'Preparing…' : shareState === 'shared' ? 'Shared!' : shareState === 'copied' ? 'Link copied' : "Share today's result"}
                             </button>
-                            <PrimaryButton onClick={() => setDayFinished(false)}>Done</PrimaryButton>
+                            <PrimaryButton onClick={handleDone}>Done</PrimaryButton>
                         </div>
                     </motion.div>
                 )}

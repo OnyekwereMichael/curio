@@ -11,8 +11,21 @@ webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
 
 const supabase = createClient(SUPABASE_URL, SERVICE_ROLE_KEY);
 
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+
 Deno.serve(async (req) => {
   try {
+    // Only the scheduled job may trigger sends. It presents a secret kept in Supabase Vault, which
+    // the database checks (no key is stored in the job itself). Fails closed on any error.
+    const { data: authorised } = await supabase.rpc("check_cron_secret", {
+      p_secret: req.headers.get("x-cron-secret"),
+    });
+    if (authorised !== true) return json({ error: "Unauthorized" }, 401);
+
+    // ?dry_run=1 reports who WOULD be notified without sending anything.
+    const dryRun = new URL(req.url).searchParams.get("dry_run") === "1";
+
     const today = new Date().toISOString().split("T")[0];
 
     const { data: fact } = await supabase
@@ -33,6 +46,8 @@ Deno.serve(async (req) => {
       .not("notification_token", "is", null);
 
     if (error) throw error;
+
+    if (dryRun) return json({ dry_run: true, would_send_to: users?.length ?? 0, has_fact_today: !!fact });
 
     // The shared fact of the day, for people who have not finished onboarding.
     const sharedPayload = JSON.stringify({
@@ -58,10 +73,10 @@ Deno.serve(async (req) => {
     let cleaned = 0;
 
     for (const user of users ?? []) {
-      const tokens = Array.isArray(user.notification_token) 
-        ? user.notification_token 
+      const tokens = Array.isArray(user.notification_token)
+        ? user.notification_token
         : (user.notification_token ? [user.notification_token] : []);
-        
+
       if (tokens.length === 0) continue;
 
       const own = planFacts.get(user.id);
@@ -90,12 +105,12 @@ Deno.serve(async (req) => {
             }
           }
       }
-      
+
       // Cleanup dead tokens
       if (deadEndpoints.size > 0 || (!hasSuccess && userFailedCount > 0)) {
          const newTokens = tokens.filter((t: any) => !deadEndpoints.has(t.endpoint));
          const newFailCount = (!hasSuccess && userFailedCount > 0) ? (user.notification_fail_count ?? 0) + 1 : 0;
-         
+
          if (newTokens.length === 0 || newFailCount >= 3) {
             // All tokens dead, or failed too many times
             await supabase
@@ -120,15 +135,9 @@ Deno.serve(async (req) => {
       }
     }
 
-    return new Response(
-      JSON.stringify({ sent, failed, cleaned, personalised, total: users?.length ?? 0 }),
-      { headers: { "Content-Type": "application/json" } }
-    );
+    return json({ sent, failed, cleaned, personalised, total: users?.length ?? 0 });
   } catch (err: any) {
     console.error("Fact notification job failed:", err.message);
-    return new Response(JSON.stringify({ error: err.message }), {
-      status: 500,
-      headers: { "Content-Type": "application/json" },
-    });
+    return json({ error: err.message }, 500);
   }
 });

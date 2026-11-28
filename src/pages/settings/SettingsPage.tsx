@@ -17,7 +17,7 @@ import {
   setSoundsHapticsPref,
 } from '../../services/localPrefs';
 import { getLearningPlan, updateLearningPlan, type LearningPlan } from '../../services/learningPlan';
-
+import { feedback } from '../../lib/feedback';
 const VAPID_PUBLIC_KEY = import.meta.env.VITE_VAPID_PUBLIC_KEY;
 
 function SettingsToggle({ checked, onChange, disabled }: { checked: boolean; onChange: () => void; disabled?: boolean }) {
@@ -83,19 +83,33 @@ export function SettingsPage() {
     const next = !reduceMotion;
     setReduceMotion(next);
     setReduceMotionPref(next);
+    showToast(`Reduce motion turned ${next ? "on" : "off"}`);
   }
 
   function handleToggleSoundsHaptics() {
     const next = !soundsHaptics;
     setSoundsHaptics(next);
     setSoundsHapticsPref(next);
+    // Turning it on plays a preview so the user hears and feels what they just enabled.
+    // Turning it off needs nothing here: the app-wide tap sound already played the "off" blip.
+    if (next) feedback.toggle(true, true);
+    showToast(`Sounds & haptics turned ${next ? "on" : "off"}`);
   }
 
   async function handleTogglePlanPref(key: 'eveningNudge' | 'weeklyRecapEmail') {
     if (!plan) return;
+    const previous = plan;
     const next = { ...plan, [key]: !plan[key] };
-    setPlan(next);
-    await updateLearningPlan({ [key]: next[key] });
+    setPlan(next); // optimistic: the switch moves instantly
+    try {
+      await updateLearningPlan({ [key]: next[key] });
+      showToast(`${key === "eveningNudge" ? "Evening nudge" : "Weekly recap email"} turned ${next[key] ? "on" : "off"}`);
+    } catch (err) {
+      console.error('Failed to save preference:', err);
+      setPlan(previous); // put the switch back, since it didn't save
+      feedback.error();
+      showToast("Couldn't save that change. Please try again.", { type: 'error' });
+    }
   }
 
   useEffect(() => {
@@ -210,6 +224,7 @@ export function SettingsPage() {
       }
     } catch (err: any) {
       console.error('Failed to toggle notifications:', err);
+      feedback.error();
       showToast('Something went wrong. Please try again.');
     } finally {
       setToggling(false);
@@ -277,7 +292,7 @@ export function SettingsPage() {
                 <button
                   key={opt}
                   type="button"
-                  onClick={() => setTheme(opt)}
+                  onClick={() => { setTheme(opt); showToast(`Theme set to ${opt}`); }}
                   className={`px-3 py-1.5 rounded-tag text-xs font-semibold capitalize transition-colors ${
                     theme === opt ? 'bg-ink-900 text-paper' : 'text-ink-500 hover:text-ink-900'
                   }`}

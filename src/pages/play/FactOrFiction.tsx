@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { ArrowLeft, Check, Crown, Headphones, Mic, MicOff, Trophy, Volume2, VolumeX, X } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { arcade } from '../../lib/arcadeSound';
+import { getSoundsHapticsPref } from '../../services/localPrefs';
 import { useFofVoice } from '../../lib/fofVoice';
 import { announceXp, syncXpAndNotify, xpReasonMessage } from '../../services/xp';
 import {
@@ -262,7 +264,7 @@ export function FactOrFictionPage() {
           void el.offsetWidth;
           el.classList.add('fof-shake');
         }
-        if (navigator.vibrate) navigator.vibrate(180);
+        if (navigator.vibrate && getSoundsHapticsPref()) navigator.vibrate(180);
       }
     } else if (key.startsWith('end')) {
       arcade.win();
@@ -386,20 +388,20 @@ export function FactOrFictionPage() {
   const frame = (children: React.ReactNode) => (
     <div className="fof" onPointerDown={() => arcade.unlock()}>
       <div className="fof-top">
-        <button className="fof-iconbtn" onClick={handleExit} aria-label="Leave game">←</button>
+        <button className="fof-iconbtn" onClick={handleExit} aria-label="Leave game"><ArrowLeft size={20} /></button>
         {state && room && room.status !== 'closed' ? (
           <div className="fof-voice">
             {!voice.joined ? (
               <button className="fof-vbtn" disabled={voice.joining} onClick={() => { arcade.unlock(); joinVoice(); }} aria-label="Join voice chat">
-                🎧 {voice.joining ? '…' : 'VOICE'}
+                <Headphones size={15} /> {voice.joining ? '…' : 'Voice'}
               </button>
             ) : (
               <>
                 {voice.listenOnly ? (
-                  <span className="fof-vnote" title="Microphone blocked: you can listen only">🎧 LISTEN</span>
+                  <span className="fof-vnote" title="Microphone blocked: you can listen only"><Headphones size={14} /> Listening</span>
                 ) : (
                   <button className={`fof-vbtn ${voice.micOn ? 'live' : 'muted'}`} aria-label={voice.micOn ? 'Mute microphone' : 'Unmute microphone'} onClick={() => { arcade.click(); setMic(!voice.micOn); }}>
-                    {voice.micOn ? '🎙️' : '🔇'}
+                    {voice.micOn ? <Mic size={16} /> : <MicOff size={16} />}
                   </button>
                 )}
                 <span className="fof-vpeople">
@@ -410,7 +412,7 @@ export function FactOrFictionPage() {
                   ))}
                   {voice.inVoice.length > 3 && <span className="fof-vnote">+{voice.inVoice.length - 3}</span>}
                 </span>
-                <button className="fof-vleave" onClick={leaveVoice} aria-label="Leave voice chat">✕</button>
+                <button className="fof-vleave" onClick={leaveVoice} aria-label="Leave voice chat"><X size={13} /></button>
               </>
             )}
           </div>
@@ -423,7 +425,7 @@ export function FactOrFictionPage() {
             arcade.click();
           }}
         >
-          {muted ? '🔇' : '🔊'}
+          {muted ? <VolumeX size={18} /> : <Volume2 size={18} />}
         </button>
       </div>
       <div className="fof-inner">
@@ -434,12 +436,12 @@ export function FactOrFictionPage() {
     </div>
   );
 
-  const message = (text: string, action = 'BACK TO PLAY') =>
+  const message = (text: string, action = 'Back to Play') =>
     frame(
       <>
-        <h1 className="fof-logo"><span className="f">FACT</span><small>— or —</small><span className="x">FICTION</span></h1>
+        <h1 className="fof-logo">Fact or Fiction</h1>
         <div className="fof-card fof-center" style={{ padding: 24 }}>{text}</div>
-        <button className="fof-btn yellow" onClick={() => navigate('/play')}>{action}</button>
+        <button className="fof-btn primary" onClick={() => navigate('/play')}>{action}</button>
       </>,
     );
 
@@ -447,15 +449,15 @@ export function FactOrFictionPage() {
   if (!state || !room) {
     return frame(
       <>
-        <h1 className="fof-logo"><span className="f">FACT</span><small>— or —</small><span className="x">FICTION</span></h1>
-        <p className="fof-wait">SETTING UP THE ROOM<span className="fof-dots" /></p>
+        <h1 className="fof-logo">Fact or Fiction</h1>
+        <p className="fof-wait">Setting up the room<span className="fof-dots" /></p>
       </>,
     );
   }
   if (room.status === 'closed') return message('The host closed the room.');
 
   const sorted = [...players].sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
-  const waiting = <p className="fof-wait">WAITING FOR HOST<span className="fof-dots" /></p>;
+  const waiting = <p className="fof-wait">Waiting for the host<span className="fof-dots" /></p>;
 
   // ───────────── Lobby ─────────────
   if (room.status === 'lobby') {
@@ -463,23 +465,27 @@ export function FactOrFictionPage() {
     const canStart = isHost && players.length >= 2 && !busy;
     return frame(
       <>
-        <h2 className="fof-center" style={{ fontSize: 14 }}>ROOM CODE</h2>
+        <div>
+          <h1 className="fof-logo" style={{ textAlign: 'left', margin: 0 }}>Fact or Fiction</h1>
+          <p className="fof-muted" style={{ margin: '4px 0 0', fontSize: 14 }}>Vote true or false on surprising facts. Faster right answers score more. Share the code to bring friends in.</p>
+        </div>
+        <div className="fof-label fof-center" style={{ marginBottom: -8 }}>Room code</div>
         <div className="fof-code" aria-label={`Room code ${room.code.split('').join(' ')}`}>{room.code.split('').map((c, i) => <b key={i}>{c}</b>)}</div>
         <div className="fof-row">
-          <button className="fof-btn ghost" onClick={handleShare}>🔗 SHARE LINK</button>
-          <button className="fof-btn ghost" onClick={handleCopyCode}>📋 COPY CODE</button>
+          <button className="fof-btn ghost" onClick={handleShare}>Share link</button>
+          <button className="fof-btn ghost" onClick={handleCopyCode}>Copy code</button>
         </div>
 
         <div className="fof-card">
-          <div className="fof-hud"><span>PLAYERS</span><span>{players.length}/{FOF_MAX_PLAYERS}</span></div>
+          <div className="fof-hud"><span>Players</span><span>{players.length}/{FOF_MAX_PLAYERS}</span></div>
           <div className="fof-grid">
             {players.map((p) => (
               <div key={p.userId} className={`fof-pl ${p.userId === user?.id ? 'me' : ''} ${p.active ? '' : 'away'}`}>
-                {p.userId === room.hostId && <span className="fof-crown" title="Host">👑</span>}
+                {p.userId === room.hostId && <span className="fof-crown" title="Host"><Crown size={12} aria-label="Host" /></span>}
                 <span className="fof-av">{p.avatar}</span>
                 <span className="fof-nm">{p.name}{p.userId === user?.id && <span className="fof-muted"> (you)</span>}</span>
                 {isHost && p.userId !== user?.id && (
-                  <button className="fof-kick" aria-label={`Remove ${p.name}`} onClick={() => { arcade.click(); run(() => kickFofPlayer(room.id, p.userId), 'Could not remove player.'); }}>✕</button>
+                  <button className="fof-kick" aria-label={`Remove ${p.name}`} onClick={() => { arcade.click(); run(() => kickFofPlayer(room.id, p.userId), 'Could not remove player.'); }}><X size={14} /></button>
                 )}
               </div>
             ))}
@@ -487,7 +493,7 @@ export function FactOrFictionPage() {
         </div>
 
         <div className="fof-card">
-          <div className="fof-settitle">PICK YOUR CATEGORIES</div>
+          <div className="fof-settitle">Pick your categories</div>
           <p className="fof-muted" style={{ margin: '0 0 10px' }}>Tap the ones you want. The game mixes everyone's picks. Nobody picks = everything.</p>
           <div className="fof-chips">
             {(Object.keys(FOF_CATEGORIES) as FofCategory[]).map((k) => {
@@ -504,13 +510,13 @@ export function FactOrFictionPage() {
           <p className="fof-muted" style={{ margin: '10px 0 0' }}>
             Playing: {room.categories.length >= 6 ? 'everything' : room.categories.map((c) => FOF_CATEGORIES[c].label).join(', ')}
           </p>
-          <div className="fof-settitle">ROUNDS{isHost ? '' : ' · HOST CHOOSES'}</div>
+          <div className="fof-settitle">Rounds{isHost ? '' : ' · host chooses'}</div>
           <div className="fof-chips">
             {FOF_ROUND_OPTIONS.map((n) => (
               <button key={n} className={`fof-chip ${room.totalRounds === n ? 'on' : ''}`} disabled={!isHost} onClick={() => updateSettings(n, room.roundSeconds)}>{n}</button>
             ))}
           </div>
-          <div className="fof-settitle">SECONDS PER ROUND{isHost ? '' : ' · HOST CHOOSES'}</div>
+          <div className="fof-settitle">Seconds per round{isHost ? '' : ' · host chooses'}</div>
           <div className="fof-chips">
             {FOF_TIMER_OPTIONS.map((n) => (
               <button key={n} className={`fof-chip ${room.roundSeconds === n ? 'on' : ''}`} disabled={!isHost} onClick={() => updateSettings(room.totalRounds, n)}>{n}s</button>
@@ -522,19 +528,19 @@ export function FactOrFictionPage() {
         </div>
 
         {state.reward && (
-          <div className="fof-reward">🏆 WINNER EARNS +{state.reward.amount} XP<small>needs {state.reward.minPlayers}+ players on different devices</small></div>
+          <div className="fof-reward"><span><Trophy size={16} /> Winner earns +{state.reward.amount} XP</span><small>Needs {state.reward.minPlayers}+ players on different devices</small></div>
         )}
 
         {isHost ? (
           <button
-            className="fof-btn green"
+            className="fof-btn primary"
             disabled={!canStart}
             onClick={() => { arcade.unlock(); run(() => startFof(room.id), 'Could not start the game.'); }}
           >
-            {players.length >= 2 ? '▶ START GAME' : 'NEED 2+ PLAYERS'}
+            {players.length >= 2 ? 'Start game' : 'Waiting for 2+ players'}
           </button>
         ) : waiting}
-        <button className="fof-btn ghost" onClick={handleExit}>{isHost && players.length > 1 ? '✖ CLOSE ROOM' : '← LEAVE ROOM'}</button>
+        <button className="fof-btn ghost" onClick={handleExit}>{isHost && players.length > 1 ? 'Close room' : 'Leave room'}</button>
       </>,
     );
   }
@@ -547,31 +553,31 @@ export function FactOrFictionPage() {
     const res = reward?.key === `${room.id}:${room.gameNo}` ? reward.result : null;
     let banner: { tone: 'good' | 'info'; text: string } | null = null;
     if (iAmWinner) {
-      if (!res) banner = { tone: 'info', text: '🏆 YOU WON! Checking your reward…' };
-      else if (res.awarded > 0) banner = { tone: 'good', text: `🏆 YOU WON! +${res.awarded} XP` };
-      else if (res.reason === 'party_too_small') banner = { tone: 'info', text: `🏆 YOU WON! Play with ${res.need ?? 3}+ players to earn XP.` };
-      else if (res.reason === 'same_device') banner = { tone: 'info', text: '🏆 YOU WON! XP needs players on different devices.' };
-      else if (res.reason === 'not_enough_answers') banner = { tone: 'info', text: '🏆 YOU WON! Answer at least half the rounds to earn XP.' };
-      else banner = { tone: 'info', text: `🏆 YOU WON! ${xpReasonMessage(res.reason) ?? ''}`.trim() };
+      if (!res) banner = { tone: 'info', text: 'You won! Checking your reward…' };
+      else if (res.awarded > 0) banner = { tone: 'good', text: `You won! +${res.awarded} XP` };
+      else if (res.reason === 'party_too_small') banner = { tone: 'info', text: `You won! Play with ${res.need ?? 3}+ players to earn XP.` };
+      else if (res.reason === 'same_device') banner = { tone: 'info', text: 'You won! XP needs players on different devices.' };
+      else if (res.reason === 'not_enough_answers') banner = { tone: 'info', text: 'You won! Answer at least half the rounds to earn XP.' };
+      else banner = { tone: 'info', text: `You won! ${xpReasonMessage(res.reason) ?? ''}`.trim() };
     } else if (state.reward) banner = { tone: 'info', text: `The winner earns +${state.reward.amount} XP. Win the next one!` };
     return frame(
       <>
-        <h1 className="fof-logo" style={{ fontSize: 22 }}>GAME OVER!</h1>
+        <h1 className="fof-logo">Game over</h1>
         <div className="fof-podium">
           {order.map((i) => (
             <div key={top[i].userId} className={`fof-pod fof-p${i + 1}`}>
-              {i === 0 && <span className="fof-crown">👑</span>}
+              {i === 0 && <span className="fof-crown"><Crown size={16} /></span>}
               <div className="who"><span className="fof-av">{top[i].avatar}</span>{top[i].name}</div>
               <div className="fof-block"><span>{i + 1}</span><small>{top[i].score}</small></div>
             </div>
           ))}
         </div>
         <div className="fof-card">
-          <h3 style={{ fontSize: 12, marginBottom: 12 }}>LEADERBOARD</h3>
+          <h3 style={{ fontSize: 16, marginBottom: 12 }}>Leaderboard</h3>
           <div className="fof-lb">
             {sorted.map((p, i) => (
               <div key={p.userId} className={`fof-lbrow ${p.userId === user?.id ? 'me' : ''}`}>
-                <span className="rk">{p.score === best && best > 0 ? '👑' : `#${i + 1}`}</span>
+                <span className="rk">{p.score === best && best > 0 ? <Crown size={16} /> : `#${i + 1}`}</span>
                 <span className="fof-av" style={{ fontSize: 24 }}>{p.avatar}</span>
                 <span className="fof-nm">{p.name}</span>
                 <span className="sc">{p.score}</span>
@@ -581,20 +587,20 @@ export function FactOrFictionPage() {
         </div>
         {banner && <div className={`fof-reward ${banner.tone}`}>{banner.text}</div>}
         {isHost ? (
-          <button className="fof-btn green" disabled={busy} onClick={() => { arcade.click(); run(() => playFofAgain(room.id), 'Could not restart.'); }}>🔁 PLAY AGAIN</button>
+          <button className="fof-btn primary" disabled={busy} onClick={() => { arcade.click(); run(() => playFofAgain(room.id), 'Could not restart.'); }}>Play again</button>
         ) : waiting}
-        <button className="fof-btn ghost" onClick={handleExit}>{isHost ? '✖ CLOSE ROOM' : '← LEAVE ROOM'}</button>
+        <button className="fof-btn ghost" onClick={handleExit}>{isHost ? 'Close room' : 'Leave room'}</button>
       </>,
     );
   }
 
   // ───────────── Playing ─────────────
-  if (!prompt) return frame(<p className="fof-wait">NEXT ROUND<span className="fof-dots" /></p>);
+  if (!prompt) return frame(<p className="fof-wait">Next round<span className="fof-dots" /></p>);
   const cat = FOF_CATEGORIES[prompt.category];
   const hud = (
     <div className="fof-hud">
-      <span>ROUND {round}/{room.totalRounds}</span>
-      <span>{cat.icon} {cat.label.toUpperCase()}</span>
+      <span>Round {round}/{room.totalRounds}</span>
+      <span>{cat.icon} {cat.label}</span>
     </div>
   );
 
@@ -605,16 +611,16 @@ export function FactOrFictionPage() {
       <>
         {hud}
         <div className={`fof-bar ${danger ? 'danger' : ''}`} role="timer" aria-label={`${secsLeft} seconds left`}>
-          {Array.from({ length: 20 }, (_, i) => <i key={i} className={i >= on ? 'off' : ''} />)}
+          <i style={{ width: `${(on / 20) * 100}%` }} />
         </div>
         <div className={`fof-secs ${danger ? 'danger' : ''}`}>{secsLeft}</div>
         <div className="fof-card fof-stmt"><div>{prompt.text}</div></div>
         <div className="fof-stack">
-          <button className={`fof-btn green big ${myChoice === true ? 'chosen' : ''} ${myChoice === false ? 'dim' : ''}`} disabled={hasVoted ? myChoice !== true : timeUp} onClick={() => handleVote(true)}>✅ FACT</button>
-          <button className={`fof-btn red big ${myChoice === false ? 'chosen' : ''} ${myChoice === true ? 'dim' : ''}`} disabled={hasVoted ? myChoice !== false : timeUp} onClick={() => handleVote(false)}>❌ FICTION</button>
+          <button className={`fof-btn fact big ${myChoice === true ? 'chosen' : ''} ${myChoice === false ? 'dim' : ''}`} disabled={hasVoted ? myChoice !== true : timeUp} onClick={() => handleVote(true)}><Check size={22} /> Fact</button>
+          <button className={`fof-btn fiction big ${myChoice === false ? 'chosen' : ''} ${myChoice === true ? 'dim' : ''}`} disabled={hasVoted ? myChoice !== false : timeUp} onClick={() => handleVote(false)}><X size={22} /> Fiction</button>
         </div>
         <div className="fof-vstat">
-          {hasVoted ? '🔒 LOCKED IN · ' : timeUp ? "⏰ TIME'S UP · " : ''}{votedCount}/{activePlayers.length} VOTED
+          {hasVoted ? 'Locked in · ' : timeUp ? "Time's up · " : ''}{votedCount}/{activePlayers.length} voted
         </div>
       </>,
     );
@@ -628,19 +634,19 @@ export function FactOrFictionPage() {
   const hostStale = !!room.revealAt && serverNow - Date.parse(room.revealAt) > HOST_ABSENT_NEXT_MS;
   const chip = (p: FofPlayer) => {
     const r = results.get(p.userId);
-    if (!r || r.choice === null) return <span className="fof-ch n">NO ANSWER</span>;
-    return r.choice ? <span className="fof-ch f">FACT</span> : <span className="fof-ch x">FICTION</span>;
+    if (!r || r.choice === null) return <span className="fof-ch n">No answer</span>;
+    return r.choice ? <span className="fof-ch f">Fact</span> : <span className="fof-ch x">Fiction</span>;
   };
   return frame(
     <>
       {hud}
-      <div className={`fof-verdict ${prompt.answer ? 'fact' : 'fiction'}`}>{prompt.answer ? '✅ FACT!' : '❌ FICTION!'}</div>
+      <div className={`fof-verdict ${prompt.answer ? 'fact' : 'fiction'}`}>{prompt.answer ? <><Check size={26} /> It's a fact</> : <><X size={26} /> It's fiction</>}</div>
       <div className="fof-card fof-center">{prompt.text}</div>
-      <div className="fof-why"><b className="fof-label" style={{ color: 'var(--f-yellow)' }}>WHY </b>{prompt.why}</div>
+      <div className="fof-why"><b className="fof-label">Why</b> {prompt.why}</div>
       {iWasRight ? (
-        <div className="fof-result good">✔ CORRECT! +{myResult?.points}<small>faster = more points{me && me.streak >= 2 ? ` · 🔥 ${me.streak} in a row` : ''}</small></div>
+        <div className="fof-result good">Correct! +{myResult?.points}<small>Faster answers score more{me && me.streak >= 2 ? ` · ${me.streak} in a row` : ''}</small></div>
       ) : (
-        <div className="fof-result bad">{myResult && myResult.choice !== null ? '✘ WRONG' : '⏰ NO ANSWER'}<small>0 points · streak reset</small></div>
+        <div className="fof-result bad">{myResult && myResult.choice !== null ? 'Not quite' : 'No answer'}<small>0 points · streak reset</small></div>
       )}
       <div className="fof-picks">
         {byRound.map((p, i) => {
@@ -656,8 +662,8 @@ export function FactOrFictionPage() {
         })}
       </div>
       {isHost || hostStale ? (
-        <button className="fof-btn yellow" disabled={busy} onClick={() => { arcade.click(); run(() => nextFofRound(room.id, round), 'Could not continue.'); }}>
-          {last ? '🏆 FINAL RESULTS' : 'NEXT ROUND ▶'}
+        <button className="fof-btn primary" disabled={busy} onClick={() => { arcade.click(); run(() => nextFofRound(room.id, round), 'Could not continue.'); }}>
+          {last ? 'Final results' : 'Next round'}
         </button>
       ) : waiting}
     </>,

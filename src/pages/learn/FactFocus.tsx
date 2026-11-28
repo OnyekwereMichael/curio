@@ -132,15 +132,18 @@ function FactFocusCard({ fact, index, total, passed, onPassed, onDone }: {
       ) : (
         <div style={{ perspective: 1000 }}>
           <motion.div
-            className="relative min-h-[420px]"
+            // Both faces share one grid cell, so the card is as tall as its longer face and nothing
+            // (least of all the flip button) gets clipped on small screens.
+            className="grid min-h-[420px]"
             style={{ transformStyle: 'preserve-3d' }}
             animate={{ rotateY: flipped ? 180 : 0 }}
             transition={spring.soft}
           >
             <div
-              className="absolute inset-0 bg-surface rounded-sheet shadow-raised border border-line overflow-hidden flex flex-col"
+              className="[grid-area:1/1] bg-surface rounded-sheet shadow-raised border border-line overflow-hidden flex flex-col"
               style={{ backfaceVisibility: 'hidden' }}
               aria-hidden={flipped}
+              inert={flipped}
             >
               <div className="h-44 bg-moss-50 w-full relative overflow-hidden flex-shrink-0">
                 {fact.image_url ? <img src={fact.image_url} alt="" className="w-full h-full object-cover" /> : null}
@@ -150,18 +153,19 @@ function FactFocusCard({ fact, index, total, passed, onPassed, onDone }: {
                 <p className="text-ink-500 text-sm leading-relaxed font-ui flex-1">{fact.context_line}</p>
                 <button
                   onClick={() => setFlipped(true)}
-                  className="self-start inline-flex items-center gap-2 text-sm font-semibold text-ember-600 hover:text-ember-700 transition-colors font-ui min-h-11"
+                  className="mt-auto w-full inline-flex items-center justify-center gap-2 rounded-control border-2 border-ember-600 bg-ember-50 px-4 py-3 text-sm font-bold text-ember-700 hover:bg-ember-600 hover:text-on-ember transition-colors font-ui min-h-12 focus:outline-none focus-visible:ring-4 focus-visible:ring-ember-500/30"
                 >
-                  <RotateCw size={15} />
+                  <RotateCw size={16} />
                   Flip for the details
                 </button>
               </div>
             </div>
 
             <div
-              className="absolute inset-0 bg-ink-900 rounded-sheet shadow-raised p-6 flex flex-col gap-4 text-paper"
+              className="[grid-area:1/1] bg-ink-900 rounded-sheet shadow-raised p-6 flex flex-col gap-4 text-paper"
               style={{ backfaceVisibility: 'hidden', transform: 'rotateY(180deg)' }}
               aria-hidden={!flipped}
+              inert={!flipped}
             >
               <div className="text-gold-500 text-xs font-bold tracking-wider uppercase font-ui">Key points</div>
               <h2 className="font-display text-title font-bold leading-[1.3]">{fact.hook_line}</h2>
@@ -175,9 +179,9 @@ function FactFocusCard({ fact, index, total, passed, onPassed, onDone }: {
               </ol>
               <button
                 onClick={() => setFlipped(false)}
-                className="self-start inline-flex items-center gap-2 text-sm font-semibold text-paper/80 hover:text-paper transition-colors font-ui min-h-11"
+                className="w-full inline-flex items-center justify-center gap-2 rounded-control border-2 border-paper/40 bg-paper/10 px-4 py-3 text-sm font-bold text-paper hover:bg-paper hover:text-ink-900 transition-colors font-ui min-h-12 focus:outline-none focus-visible:ring-4 focus-visible:ring-paper/30"
               >
-                <RotateCw size={15} />
+                <RotateCw size={16} />
                 Flip back
               </button>
             </div>

@@ -20,7 +20,7 @@ export function XpTodayChip() {
       title={title}
       aria-label={`XP today: ${xp.today} of ${xp.ceilingFull}. ${title}`}
       className={cn(
-        'flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold font-ui tabular-nums',
+        'flex shrink-0 items-center gap-1 sm:gap-1.5 rounded-full border px-2 sm:px-3 py-1 sm:py-1.5 text-[11px] sm:text-xs font-semibold font-ui tabular-nums max-[280px]:hidden',
         maxed ? 'bg-moss-50 text-moss-600 border-moss-600/20' : halfRate ? 'bg-gold-50 text-gold-700 border-gold-500/30' : 'bg-ink-900/[0.04] text-ink-900 border-line'
       )}
     >

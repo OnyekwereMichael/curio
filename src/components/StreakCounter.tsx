@@ -13,10 +13,10 @@ export function StreakCounter({ count, shieldCount = 0, justIncremented }: Strea
   const [shieldModalOpen, setShieldModalOpen] = useState(false);
 
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex shrink-0 items-center gap-1 sm:gap-2">
       <div
         className={cn(
-          "flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-gold-50 transition-transform duration-300",
+          "flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1 sm:py-1.5 rounded-full bg-gold-50 transition-transform duration-300",
           justIncremented && "scale-110"
         )}
       >
@@ -29,7 +29,7 @@ export function StreakCounter({ count, shieldCount = 0, justIncremented }: Strea
           type="button"
           onClick={() => setShieldModalOpen(true)}
           aria-label="How Shields work"
-          className="flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-moss-50 hover:bg-moss-50/70 transition-colors"
+          className="flex items-center gap-1 px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-full bg-moss-50 hover:bg-moss-50/70 transition-colors"
         >
           <Shield size={14} className="text-moss-600 cursor-pointer" />
           <span className="font-utility text-sm font-semibold text-ink-900">{shieldCount}</span>

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../components/ui/Toast';
 import { track } from '../lib/analytics';
-import { getSoundsHapticsPref } from '../services/localPrefs';
+import { feedback } from '../lib/feedback';
 import {
   UNSAVED_TEST_POLICY,
   declineSavePrompt,
@@ -96,7 +96,7 @@ export function useSaveItem(itemType: ItemType, itemId: string, { source, onChan
       if (next) {
         setSaveFlash(true);
         setTimeout(() => setSaveFlash(false), 300);
-        if (getSoundsHapticsPref()) navigator.vibrate?.(10);
+        feedback.success();
       }
 
       const call = ++callRef.current;

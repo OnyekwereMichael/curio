@@ -1,6 +1,7 @@
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import { LandingPage } from './pages/LandingPage';
 import { PrivacyPolicy } from './pages/legal/PrivacyPolicy';
+import { UnsubscribedPage } from './pages/Unsubscribed';
 import { TermsOfService } from './pages/legal/TermsOfService';
 import { SplashScreen } from './pages/splash/Splash';
 import { SignupScreen } from './pages/sign-up/signup';
@@ -32,6 +33,7 @@ import { LeaderboardPage } from './pages/leaderboard/Leaderboard';
 import { ToastProvider } from './components/ui/Toast';
 import { AuthProvider } from './contexts/AuthContext';
 import { ThemeProvider } from './contexts/ThemeContext';
+import { PreferencesEffects } from './components/PreferencesEffects';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { CollectionPage } from './pages/collections/CollectionPage';
 import { SettingsPage } from './pages/settings/SettingsPage';
@@ -44,6 +46,7 @@ import { DictionaryPage } from './pages/dictionary/DictionaryPage';
 function App() {
   return (
     <ThemeProvider>
+      <PreferencesEffects>
       <ToastProvider>
         <AuthProvider>
           <Router>
@@ -51,6 +54,7 @@ function App() {
               <Route path="/" element={<LandingPage />} />
               <Route path="/welcome" element={<SplashScreen />} />
               <Route path="/privacy" element={<PrivacyPolicy />} />
+              <Route path="/unsubscribed" element={<UnsubscribedPage />} />
               <Route path="/terms" element={<TermsOfService />} />
               <Route path="/signup" element={<SignupScreen />} />
               <Route path="/login" element={<LoginScreen />} />
@@ -92,6 +96,7 @@ function App() {
           </Router>
         </AuthProvider>
       </ToastProvider>
+      </PreferencesEffects>
     </ThemeProvider>
   );
 }
