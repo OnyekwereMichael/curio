@@ -32,10 +32,10 @@ interface Status {
  *  Review now  → due and a review will ask about it
  *  Learning    → in the review rotation, coming back on a schedule
  *  Mastered    → recalled well enough that it only needs an occasional check
- *  Saved       → kept, but a review can't ask about it yet
+ *  Saved       → kept, but it has no quiz questions yet, so a review can't ask about it
  */
 function statusOf(mastery: Mastery, dueAt: string | null, isDue: boolean, reviewable: boolean, now: number): Status {
-    if (!reviewable) return { key: 'saved', label: 'Saved', detail: 'Not in review yet' };
+    if (!reviewable) return { key: 'saved', label: 'Saved', detail: 'No quiz questions yet' };
     if (isDue) return { key: 'due', label: 'Review now', detail: mastery === 'new' ? 'First review' : mastery === 'mastered' ? 'Check-in due' : 'Due' };
     if (mastery === 'mastered') return { key: 'mastered', label: 'Mastered', detail: `Next check ${whenLabel(dueAt, now)}` };
     return { key: 'learning', label: 'Learning', detail: `Next review ${whenLabel(dueAt, now)}` };
@@ -352,7 +352,7 @@ export function CollectionPage() {
 
                 {notInReview > 0 && tab !== 'lists' && (
                     <p className="text-xs text-ink-500 font-ui -mt-2">
-                        {notInReview} saved item{notInReview !== 1 ? 's' : ''} {notInReview !== 1 ? "aren't" : "isn't"} in review yet. Reviews only use words and facts that came up in your daily plan.
+                        {notInReview} saved {notInReview !== 1 ? 'items' : 'item'} can't be reviewed yet because {notInReview !== 1 ? 'they have' : 'it has'} no quiz questions. {notInReview !== 1 ? 'They' : 'It'} will join your review once {notInReview !== 1 ? 'they do' : 'it does'}.
                     </p>
                 )}
 
