@@ -3,6 +3,8 @@
  * Browsers only allow audio after a tap, so call `arcade.unlock()` from any click handler (it is cheap to call repeatedly).
  */
 
+import { getSoundsHapticsPref } from '../services/localPrefs';
+
 const MUTE_KEY = 'arcade_muted';
 
 let ctx: AudioContext | null = null;
@@ -36,7 +38,7 @@ interface ToneOptions {
 }
 
 function tone(freq: number, dur: number, o: ToneOptions = {}) {
-  if (muted) return;
+  if (muted || !getSoundsHapticsPref()) return;
   const c = audio();
   if (!c) return;
   const t = c.currentTime + (o.when ?? 0);

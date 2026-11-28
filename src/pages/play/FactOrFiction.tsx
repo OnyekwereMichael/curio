@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { arcade } from '../../lib/arcadeSound';
+import { getSoundsHapticsPref } from '../../services/localPrefs';
 import { useFofVoice } from '../../lib/fofVoice';
 import { announceXp, syncXpAndNotify, xpReasonMessage } from '../../services/xp';
 import {
@@ -262,7 +263,7 @@ export function FactOrFictionPage() {
           void el.offsetWidth;
           el.classList.add('fof-shake');
         }
-        if (navigator.vibrate) navigator.vibrate(180);
+        if (navigator.vibrate && getSoundsHapticsPref()) navigator.vibrate(180);
       }
     } else if (key.startsWith('end')) {
       arcade.win();

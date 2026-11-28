@@ -17,7 +17,7 @@ import {
   setSoundsHapticsPref,
 } from '../../services/localPrefs';
 import { getLearningPlan, updateLearningPlan, type LearningPlan } from '../../services/learningPlan';
-
+import { feedback } from '../../lib/feedback';
 const VAPID_PUBLIC_KEY = import.meta.env.VITE_VAPID_PUBLIC_KEY;
 
 function SettingsToggle({ checked, onChange, disabled }: { checked: boolean; onChange: () => void; disabled?: boolean }) {
@@ -89,13 +89,24 @@ export function SettingsPage() {
     const next = !soundsHaptics;
     setSoundsHaptics(next);
     setSoundsHapticsPref(next);
+    // Turning it on plays a preview so the user hears and feels what they just enabled.
+    // Turning it off needs nothing here: the app-wide tap sound already played the "off" blip.
+    if (next) feedback.toggle(true, true);
   }
 
   async function handleTogglePlanPref(key: 'eveningNudge' | 'weeklyRecapEmail') {
     if (!plan) return;
+    const previous = plan;
     const next = { ...plan, [key]: !plan[key] };
-    setPlan(next);
-    await updateLearningPlan({ [key]: next[key] });
+    setPlan(next); // optimistic: the switch moves instantly
+    try {
+      await updateLearningPlan({ [key]: next[key] });
+    } catch (err) {
+      console.error('Failed to save preference:', err);
+      setPlan(previous); // put the switch back, since it didn't save
+      feedback.error();
+      showToast("Couldn't save that change. Please try again.", { type: 'error' });
+    }
   }
 
   useEffect(() => {
@@ -210,6 +221,7 @@ export function SettingsPage() {
       }
     } catch (err: any) {
       console.error('Failed to toggle notifications:', err);
+      feedback.error();
       showToast('Something went wrong. Please try again.');
     } finally {
       setToggling(false);

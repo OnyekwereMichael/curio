@@ -32,6 +32,7 @@ import { LeaderboardPage } from './pages/leaderboard/Leaderboard';
 import { ToastProvider } from './components/ui/Toast';
 import { AuthProvider } from './contexts/AuthContext';
 import { ThemeProvider } from './contexts/ThemeContext';
+import { PreferencesEffects } from './components/PreferencesEffects';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { CollectionPage } from './pages/collections/CollectionPage';
 import { SettingsPage } from './pages/settings/SettingsPage';
@@ -44,6 +45,7 @@ import { DictionaryPage } from './pages/dictionary/DictionaryPage';
 function App() {
   return (
     <ThemeProvider>
+      <PreferencesEffects>
       <ToastProvider>
         <AuthProvider>
           <Router>
@@ -92,6 +94,7 @@ function App() {
           </Router>
         </AuthProvider>
       </ToastProvider>
+      </PreferencesEffects>
     </ThemeProvider>
   );
 }

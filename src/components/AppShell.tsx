@@ -47,36 +47,36 @@ const { currentStreak, justIncremented, shieldCount } = useStreak();
   });
 
   return (
-    <header className="sticky top-0 z-20 bg-paper/95 backdrop-blur-md border-b border-line px-4 sm:px-6 py-3 flex items-center gap-4">
-      <div className="flex items-center gap-2 lg:hidden">
-        <img src={logo} alt="Curi" className="w-7 h-7 rounded-md" />
-        <span className="font-display font-bold text-lg text-ink-900 tracking-tight">Curi</span>
+    <header className="sticky top-0 z-20 bg-paper/95 backdrop-blur-md border-b border-line px-2 min-[360px]:px-3 sm:px-6 py-2 sm:py-3 flex items-center gap-1.5 min-[360px]:gap-2 sm:gap-4 min-w-0">
+      <div className="flex items-center gap-2 lg:hidden shrink-0">
+        <img src={logo} alt="Curi" className="w-6 h-6 sm:w-7 sm:h-7 rounded-md" />
+        <span className="hidden min-[400px]:inline font-display font-bold text-lg text-ink-900 tracking-tight">Curi</span>
       </div>
 
-      <div className="hidden lg:flex flex-col">
+      <div className="hidden lg:flex flex-col min-w-0">
         <h1 className="font-display font-bold text-title text-ink-900 leading-none">{title}</h1>
       </div>
 
-      <div className="flex-1" />
+      <div className="flex-1 min-w-0" />
 
       <button
         onClick={onOpenDictionary}
-        className="p-2 rounded-full text-ink-500 hover:text-ink-900 hover:bg-ink-900/5 transition-colors mr-2 sm:mr-4"
+        className="p-1.5 sm:p-2 rounded-full text-ink-500 hover:text-ink-900 hover:bg-ink-900/5 transition-colors shrink-0 sm:mr-2"
         aria-label="Open Dictionary"
         title="Lookup a word (Cmd+K)"
       >
-        <Search size={22} />
+        <Search className="w-5 h-5 sm:w-[22px] sm:h-[22px]" />
       </button>
 
       <XpTodayChip />
 
      <StreakCounter count={currentStreak} shieldCount={shieldCount} justIncremented={justIncremented} />
 
-      <div className="hidden sm:flex items-center gap-1.5 bg-ink-900/[0.04] border border-line rounded-full px-4 py-1.5">
-        <span className="text-xs font-medium text-ink-500 font-ui">{dateLabel}</span>
+      <div className="hidden md:flex shrink-0 items-center gap-1.5 bg-ink-900/[0.04] border border-line rounded-full px-4 py-1.5">
+        <span className="text-xs font-medium text-ink-500 font-ui whitespace-nowrap">{dateLabel}</span>
       </div>
 
-      <div className="flex items-center gap-2 ml-2 max-sm:hidden">
+      <div className="flex shrink-0 items-center gap-2 ml-2 max-sm:hidden">
         {avatarUrl ? (
           <img
             src={avatarUrl}
@@ -88,7 +88,7 @@ const { currentStreak, justIncremented, shieldCount } = useStreak();
             {initials}
           </div>
         )}
-        <span className="hidden sm:block text-sm font-medium text-ink-900 max-w-[120px] truncate font-ui">
+        <span className="hidden lg:block text-sm font-medium text-ink-900 max-w-[120px] truncate font-ui">
           {fullName}
         </span>
       </div>

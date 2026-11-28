@@ -1,0 +1,38 @@
+-- Evening nudge + weekly recap hourly jobs. ALREADY APPLIED to production; kept here as a record.
+--
+-- The caller secret lives only in Supabase Vault ('cron_secret', created by migration
+-- 20261128100000) and is checked inside the database by check_cron_secret(). It is never in code,
+-- git, or an edge-function secret.
+--
+-- Both jobs run every hour on the hour. Each user is only picked when it is the right local time
+-- for them (8-9 PM for the nudge, Monday 9-10 AM for the recap) and is claimed once per day/week.
+--
+-- To see who would be messaged right now, without sending anything, run in the SQL editor:
+--   select count(*) from public.claim_evening_nudges(false);
+--   select count(*) from public.claim_weekly_recaps(false);
+--
+-- To turn them off again:
+--   select cron.unschedule('evening-nudge-hourly');
+--   select cron.unschedule('weekly-recap-hourly');
+
+select cron.schedule('evening-nudge-hourly', '0 * * * *', $$
+  select net.http_post(
+    url := 'https://yetfoyuysgqksjwrelow.supabase.co/functions/v1/send-evening-nudge',
+    headers := jsonb_build_object(
+      'Content-Type', 'application/json',
+      'x-cron-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'cron_secret')
+    ),
+    body := '{}'::jsonb
+  )
+$$);
+
+select cron.schedule('weekly-recap-hourly', '0 * * * *', $$
+  select net.http_post(
+    url := 'https://yetfoyuysgqksjwrelow.supabase.co/functions/v1/send-weekly-recap',
+    headers := jsonb_build_object(
+      'Content-Type', 'application/json',
+      'x-cron-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'cron_secret')
+    ),
+    body := '{}'::jsonb
+  )
+$$);
