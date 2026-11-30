@@ -162,6 +162,9 @@ export function AdminDashboard() {
   const [reengageError, setReengageError] = useState<string | null>(null);
 
   // Setup Reminders state
+  const [sendingFof, setSendingFof] = useState(false);
+  const [fofResult, setFofResult] = useState<{ sent: number; failed: number; skipped_already_sent: number; skipped_unsubscribed: number } | null>(null);
+  const [fofError, setFofError] = useState<string | null>(null);
   const [sendingSetup, setSendingSetup] = useState(false);
   const [setupResult, setSetupResult] = useState<OutreachResult | null>(null);
   const [setupError, setSetupError] = useState<string | null>(null);
@@ -397,6 +400,27 @@ export function AdminDashboard() {
       setReengageError(err.message || 'Failed to send re-engagement emails');
     } finally {
       setSendingEmail(false);
+    }
+  }
+
+  async function handleSendFofTeaser() {
+    if (!window.confirm('Send the Fact or Fiction teaser email to all users who have not received it yet?')) return;
+    setSendingFof(true);
+    setFofResult(null);
+    setFofError(null);
+    try {
+      const { data, error } = await supabase.functions.invoke('send-fact-or-fiction-teaser', { body: {} });
+      if (error) {
+        // Surface the function's own message (e.g. "Header image not live yet") instead of a generic one.
+        let msg = error.message;
+        try { msg = (await (error as any).context?.json())?.error ?? msg; } catch { /* keep generic */ }
+        throw new Error(msg);
+      }
+      setFofResult(data);
+    } catch (err: any) {
+      setFofError(err.message || 'Failed to send the teaser email');
+    } finally {
+      setSendingFof(false);
     }
   }
 
@@ -713,6 +737,44 @@ export function AdminDashboard() {
               </div>
             </div>
           </div>
+        </div>
+
+        {/* Fact or Fiction launch email #1 */}
+        <div className="bg-paper rounded-2xl border border-rose-200/60 p-5 shadow-sm space-y-4">
+          <div className="flex items-center justify-between flex-wrap gap-3">
+            <div>
+              <div className="flex items-center gap-2 mb-0.5">
+                <Mail size={15} className="text-rose-600" />
+                <span className="text-sm font-bold text-ink">Fact or Fiction teaser #1</span>
+              </div>
+              <p className="text-xs text-faded-ink">
+                Launch announcement email (goes live Friday 4 Dec) to every user who has not unsubscribed.
+              </p>
+            </div>
+            <button
+              onClick={handleSendFofTeaser}
+              disabled={sendingFof}
+              className="flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-xl bg-rose-600 text-white hover:bg-rose-700 disabled:opacity-50 disabled:cursor-not-allowed transition shadow-sm"
+            >
+              {sendingFof ? <RefreshCw size={15} className="animate-spin" /> : <Mail size={15} />}
+              Send to everyone
+            </button>
+          </div>
+          {fofError && (
+            <div className="flex items-start gap-2 text-xs text-rose-800 bg-rose-50 border border-rose-200 rounded-xl px-3.5 py-2.5">
+              <AlertCircle size={14} className="shrink-0 mt-0.5 text-rose-600" />
+              <span>{fofError}</span>
+            </div>
+          )}
+          {fofResult && (
+            <div className="flex items-center gap-2 text-xs text-rose-900 bg-rose-50 border border-rose-200 rounded-xl px-3.5 py-2.5">
+              <Check size={14} className="text-rose-700 shrink-0" />
+              <span>
+                Sent to <strong>{fofResult.sent}</strong> · failed <strong>{fofResult.failed}</strong> · already had it <strong>{fofResult.skipped_already_sent}</strong> · unsubscribed <strong>{fofResult.skipped_unsubscribed}</strong>
+              </span>
+            </div>
+          )}
+          <p className="text-xs text-faded-ink">Safe to press twice: anyone who already received it is skipped.</p>
         </div>
 
         {/* Main Tabs for User Activity */}
