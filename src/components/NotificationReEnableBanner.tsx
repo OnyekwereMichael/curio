@@ -15,10 +15,11 @@ export function NotificationReEnableBanner() {
   const [showModal, setShowModal] = useState(false);
 
   useEffect(() => {
-    const wasPrompted = localStorage.getItem('notification_prompted') === 'true';
-    if (!user || !wasPrompted) return;
+    if (!user) return;
 
     async function checkAndRepairSubscription() {
+      if (localStorage.getItem('notification_prompted') !== 'true') return;
+
       // Fetch what the DB thinks the user's notification state is
       const { data } = await supabase
         .from('users')
@@ -33,6 +34,9 @@ export function NotificationReEnableBanner() {
         setShow(true);
         return;
       }
+
+      // Enabled → make sure the banner is gone (it used to stay up until a reload).
+      setShow(false);
 
       // Case 2: DB says enabled — check if THIS browser actually has an
       // active push subscription. If not (or if the endpoint differs),
@@ -97,7 +101,13 @@ export function NotificationReEnableBanner() {
 
     checkAndRepairSubscription();
 
-    const handleUpdate = () => checkAndRepairSubscription();
+    const handleUpdate = (e: Event) => {
+      // The sender tells us the new state, so the banner flips instantly;
+      // the DB check afterwards just confirms/repairs.
+      const enabled = (e as CustomEvent<{ enabled?: boolean }>).detail?.enabled;
+      if (typeof enabled === 'boolean') setShow(!enabled);
+      checkAndRepairSubscription();
+    };
     window.addEventListener('notification_pref_changed', handleUpdate);
 
     return () => window.removeEventListener('notification_pref_changed', handleUpdate);
