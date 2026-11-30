@@ -74,6 +74,7 @@ export async function sendMarketingEmail(opts: {
     to: string;
     subject: string;
     html: string;
+    text?: string;
     unsubscribeLink: string;
 }): Promise<boolean> {
     const res = await fetch("https://api.resend.com/emails", {
@@ -84,6 +85,7 @@ export async function sendMarketingEmail(opts: {
             to: opts.to,
             subject: opts.subject,
             html: opts.html,
+            ...(opts.text ? { text: opts.text } : {}),
             headers: {
                 "List-Unsubscribe": `<${opts.unsubscribeLink}>`,
                 "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",

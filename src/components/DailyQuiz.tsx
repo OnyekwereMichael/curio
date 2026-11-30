@@ -199,15 +199,18 @@ export function DailyQuiz({ currentStreak, commitStreak }: Props) {
     const [result, setResult] = useState<QuizResult | null>(null);
     const sessionId = useRef<string | null>(null);
 
+    // Keyed on the user id, not the user object: token refreshes hand back a new object
+    // and would re-run this, snapping a quiz in progress back to the start card.
+    const userId = user?.id;
     useEffect(() => {
-        if (!user) return;
+        if (!userId) return;
 
         async function checkTodayStatus() {
             const today = new Date().toISOString().split('T')[0];
             const { data, error } = await supabase
                 .from('user_activity_log')
                 .select('quiz_completed, quiz_score')
-                .eq('user_id', user!.id)
+                .eq('user_id', userId!)
                 .eq('activity_date', today)
                 .limit(1);
 
@@ -224,7 +227,7 @@ export function DailyQuiz({ currentStreak, commitStreak }: Props) {
         }
 
         checkTodayStatus();
-    }, [user]);
+    }, [userId]);
 
     async function handleStart() {
         setStartError(null);
@@ -284,8 +287,6 @@ export function DailyQuiz({ currentStreak, commitStreak }: Props) {
         }, 1100);
     }
 
-    if (state === 'loading') return null;
-
     const total = allQuestions.length;
     const isPerfect = total > 0 && correctCount === total;
     const doneTotal = total > 0 ? total : 5;
@@ -299,7 +300,13 @@ export function DailyQuiz({ currentStreak, commitStreak }: Props) {
                 </p>
             </div>
 
-            <AnimatePresence mode="wait">
+            {/* Placeholder keeps the section's height steady while we check today's status,
+                so the card doesn't pop in and push the page down. */}
+            {state === 'loading' && (
+                <div className={`${cardBase} min-h-[24rem] animate-pulse`} aria-hidden="true" />
+            )}
+
+            <AnimatePresence mode="wait" initial={false}>
                 {/* ───────── Already done ───────── */}
                 {state === 'already-done' && (
                     <motion.div
@@ -377,10 +384,11 @@ export function DailyQuiz({ currentStreak, commitStreak }: Props) {
                 {/* ───────── Playing ───────── */}
                 {state === 'playing' && (
                     <motion.div
-                        key={`playing-${answeredCount}`}
+                        key="playing"
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
                         exit={{ opacity: 0 }}
+                        transition={{ duration: 0.2 }}
                         className="relative"
                     >
                         <div className="mb-3 flex items-baseline justify-between">

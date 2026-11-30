@@ -52,6 +52,7 @@ export function NotificationPermission() {
       .eq('id', user.id);
 
     if (error) console.error('Failed to update notifications preference:', error.message);
+    else window.dispatchEvent(new CustomEvent('notification_pref_changed', { detail: { enabled } }));
   }
 
   async function createAndSavePushSubscription() {
@@ -88,6 +89,7 @@ export function NotificationPermission() {
         .eq('id', user.id);
 
       if (error) console.error('Failed to save push subscription:', error.message);
+      else window.dispatchEvent(new CustomEvent('notification_pref_changed', { detail: { enabled: true } }));
     } catch (err) {
       console.error('Failed to create push subscription:', err);
       // Do NOT mark notifications_enabled=true without a token —

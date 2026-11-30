@@ -97,6 +97,34 @@ ${p(30, "Your only job until Friday is to open Curi each day so you walk in read
 </body></html>`;
 }
 
+function buildText(firstName: string, unsubscribeLink: string): string {
+    return `Hi ${firstName},
+
+Quick one before your week gets busy. Something new is landing in Curi this Friday, and it's a little bit addictive.
+
+A claim pops up on your screen. It sounds legit. Maybe too legit. You have a few seconds to call it: fact or fiction?
+
+Meet Fact or Fiction. It goes live on Friday 4 December, right inside Curi.
+
+HOW IT WORKS
+1. Read the claim. It could be wild. It could be true.
+2. Make the call. Fact or fiction. No overthinking.
+3. Learn the real story. Then keep it for good.
+
+Your only job until Friday is to open Curi each day so you walk in ready.
+
+WARM-UP ROUND
+A day on Venus is longer than a year on Venus.
+Fact or fiction? Hold your answer. We reveal it on Wednesday 2 December.
+
+Open Curi: ${SITE_URL}/home
+
+See you Wednesday for the answer.
+
+You're receiving this because you signed up for Curi.
+Unsubscribe: ${unsubscribeLink}`;
+}
+
 const json = (body: unknown, cors: Record<string, string>, status = 200) =>
     new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 
@@ -120,13 +148,13 @@ Deno.serve(async (req) => {
 
         if (testTo) {
             const link = `${SITE_URL}/unsubscribed`;
-            const ok = await sendMarketingEmail({ apiKey: RESEND_API_KEY, from, to: testTo, subject: `[TEST] ${subject}`, html: buildHtml("there", link), unsubscribeLink: link });
+            const ok = await sendMarketingEmail({ apiKey: RESEND_API_KEY, from, to: testTo, subject: `[TEST] ${subject}`, html: buildHtml("there", link), text: buildText("there", link), unsubscribeLink: link });
             return json({ test: true, sent: ok ? 1 : 0 }, cors, ok ? 200 : 502);
         }
 
         const { data: users, error } = await supabase
             .from("users")
-            .select("id, email, first_name, full_name, unsubscribe_token, email_unsubscribed_at")
+            .select("id, email, full_name, unsubscribe_token, email_unsubscribed_at")
             .not("email", "is", null);
         if (error) throw error;
         const { data: done } = await supabase.from("campaign_sends").select("user_id").eq("campaign", campaign);
@@ -142,12 +170,12 @@ Deno.serve(async (req) => {
 
         let sent = 0, failed = 0;
         for (const u of people) {
-            const name = u.first_name || (u.full_name ? String(u.full_name).split(" ")[0] : "") || "there";
+            const name = (u.full_name ? String(u.full_name).trim().split(/\s+/)[0] : "") || "there";
             const link = unsubscribeUrl(u.unsubscribe_token);
             // Reserve first, so an overlapping run cannot double-send; release if the send fails.
             const { error: claimErr } = await supabase.from("campaign_sends").insert({ campaign, user_id: u.id, email: u.email });
             if (claimErr) continue;
-            const ok = await sendMarketingEmail({ apiKey: RESEND_API_KEY, from, to: u.email, subject, html: buildHtml(name, link), unsubscribeLink: link });
+            const ok = await sendMarketingEmail({ apiKey: RESEND_API_KEY, from, to: u.email, subject, html: buildHtml(name, link), text: buildText(name, link), unsubscribeLink: link });
             if (ok) sent++;
             else {
                 failed++;

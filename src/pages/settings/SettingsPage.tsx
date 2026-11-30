@@ -169,7 +169,7 @@ export function SettingsPage() {
         if (error) throw error;
         setNotificationsEnabled(false);
         showToast('Push notifications disabled');
-        window.dispatchEvent(new Event('notification_pref_changed'));
+        window.dispatchEvent(new CustomEvent('notification_pref_changed', { detail: { enabled: false } }));
       } else {
         if (!('Notification' in window)) {
           if (platform === 'ios' && !isStandalone) {
@@ -220,7 +220,7 @@ export function SettingsPage() {
 
         setNotificationsEnabled(true);
         showToast('Push notifications enabled!');
-        window.dispatchEvent(new Event('notification_pref_changed'));
+        window.dispatchEvent(new CustomEvent('notification_pref_changed', { detail: { enabled: true } }));
       }
     } catch (err: any) {
       console.error('Failed to toggle notifications:', err);
