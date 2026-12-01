@@ -62,9 +62,10 @@ export interface VoiceSnapshot {
   /** Players whose audio is connected to me right now. */
   connected: string[];
   speaking: string[];
+  debug: string[];
 }
 
-const EMPTY: VoiceSnapshot = { joined: false, micOn: false, listenOnly: false, joining: false, error: null, inVoice: [], connected: [], speaking: [] };
+const EMPTY: VoiceSnapshot = { joined: false, micOn: false, listenOnly: false, joining: false, error: null, inVoice: [], connected: [], speaking: [], debug: [] };
 
 export class FofVoice {
   private channel: RealtimeChannel | null = null;
@@ -93,8 +94,38 @@ export class FofVoice {
   }
 
   private publishPeers() {
-    const connected = [...this.peers.entries()].filter(([, p]) => p.pc.connectionState === 'connected').map(([id]) => id);
+    const connected = [...this.peers.entries()]
+      .filter(([, p]) => p.pc.connectionState === 'connected' || p.pc.iceConnectionState === 'connected' || p.pc.iceConnectionState === 'completed')
+      .map(([id]) => id);
     this.set({ connected });
+  }
+
+  /** Short rolling log, shown on screen with ?voicedebug=1 so connection problems can be diagnosed on phones. */
+  private log(msg: string) {
+    console.info('[voice]', msg);
+    this.set({ debug: [...this.snap.debug, msg].slice(-14) });
+  }
+
+  private pool: HTMLAudioElement[] = [];
+
+  private unlockAudio() {
+    try {
+      const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (Ctor && !this.audioCtx) this.audioCtx = new Ctor();
+      if (this.audioCtx) void this.audioCtx.resume().catch(() => {});
+    } catch {
+      // ignore
+    }
+    const silent = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
+    while (this.pool.length < 8) {
+      const a = new Audio();
+      a.setAttribute('playsinline', 'true');
+      a.style.display = 'none';
+      document.body.appendChild(a);
+      a.src = silent;
+      void a.play().catch(() => {});
+      this.pool.push(a);
+    }
   }
 
   /** Joins the voice chat. Asks for the microphone; if that is refused, joins as a listener. */
@@ -102,6 +133,10 @@ export class FofVoice {
     if (this.snap.joined || this.snap.joining) return;
     const gen = ++this.gen;
     this.set({ joining: true, error: null });
+
+    // iOS/Safari only allows sound that was unlocked INSIDE the tap. So, before any await, unlock the audio engine and
+    // a small pool of <audio> elements; remote players' audio is later played through these already-unlocked elements.
+    this.unlockAudio();
 
     let listenOnly = false;
     try {
@@ -117,8 +152,6 @@ export class FofVoice {
     }
 
     try {
-      const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-      if (Ctor) this.audioCtx = new Ctor();
       if (this.audioCtx?.state === 'suspended') void this.audioCtx.resume();
       if (this.stream && this.audioCtx) this.addMeter(this.userId, this.stream, true);
 
@@ -172,6 +205,12 @@ export class FofVoice {
       this.channel = null;
     }
     this.stopStream();
+    for (const a of this.pool) {
+      a.pause();
+      a.srcObject = null;
+      a.remove();
+    }
+    this.pool = [];
     void this.audioCtx?.close().catch(() => {});
     this.audioCtx = null;
     this.snap = EMPTY;
@@ -192,9 +231,16 @@ export class FofVoice {
 
   private createPeer(peerId: string): Peer {
     const pc = new RTCPeerConnection({ iceServers: iceServers() });
-    const audio = new Audio();
+    let audio = this.pool.pop();
+    if (!audio) {
+      audio = new Audio();
+      audio.setAttribute('playsinline', 'true');
+      audio.style.display = 'none';
+      document.body.appendChild(audio);
+    }
     audio.autoplay = true;
-    audio.setAttribute('playsinline', 'true');
+    audio.removeAttribute('src');
+    this.log(`peer ${peerId.slice(0, 4)} created`);
     const peer: Peer = { pc, pendingIce: [], audio };
     this.peers.set(peerId, peer);
 
@@ -205,13 +251,21 @@ export class FofVoice {
     pc.onicecandidate = (e) => {
       if (e.candidate) this.send({ from: this.userId, to: peerId, kind: 'ice', candidate: e.candidate.toJSON() });
     };
+    pc.oniceconnectionstatechange = () => {
+      this.log(`ice ${peerId.slice(0, 4)}: ${pc.iceConnectionState}`);
+      this.publishPeers();
+    };
     pc.ontrack = (e) => {
+      this.log(`got audio from ${peerId.slice(0, 4)}`);
       const remote = e.streams[0] ?? new MediaStream([e.track]);
       audio.srcObject = remote;
       this.playAudio(audio);
-      if (this.audioCtx) this.addMeter(peerId, remote, false);
+      // Skip the "who is talking" meter for remote audio on iOS: routing remote streams through WebAudio there can mute playback.
+      const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      if (this.audioCtx && !ios) this.addMeter(peerId, remote, false);
     };
     pc.onconnectionstatechange = () => {
+      this.log(`conn ${peerId.slice(0, 4)}: ${pc.connectionState}`);
       this.publishPeers();
       if (pc.connectionState === 'connected') {
         if (peer.timer) clearTimeout(peer.timer);
@@ -243,12 +297,14 @@ export class FofVoice {
   /** Plays a remote stream; if the browser blocks autoplay, retries on the next tap/click. */
   private playAudio(audio: HTMLAudioElement) {
     if (this.audioCtx?.state === 'suspended') void this.audioCtx.resume().catch(() => {});
-    audio.play().catch(() => {
+    audio.play().then(() => this.log('audio playing'), (err) => {
+      this.log(`audio blocked: ${err?.name ?? 'error'} (tap the screen)`);
       const retry = () => {
         if (this.audioCtx?.state === 'suspended') void this.audioCtx.resume().catch(() => {});
         void audio.play().catch(() => {});
       };
-      document.addEventListener('pointerdown', retry, { once: true });
+      // iOS counts click/touchend (not pointerdown) as a gesture that may start sound.
+      for (const ev of ['click', 'touchend', 'keydown']) document.addEventListener(ev, retry, { once: true });
     });
   }
 
@@ -266,6 +322,7 @@ export class FofVoice {
 
   private async onSignal(sig: Signal) {
     if (!sig || sig.to !== this.userId || sig.from === this.userId) return;
+    if (sig.kind !== 'ice') this.log(`got ${sig.kind} from ${sig.from.slice(0, 4)}`);
     try {
       if (sig.kind === 'redial') {
         if (this.userId < sig.from) {
@@ -301,6 +358,7 @@ export class FofVoice {
   }
 
   private send(sig: Signal) {
+    if (sig.kind !== 'ice') this.log(`sent ${sig.kind} to ${sig.to.slice(0, 4)}`);
     void this.channel?.send({ type: 'broadcast', event: 'sig', payload: sig });
   }
 
@@ -314,6 +372,7 @@ export class FofVoice {
     peer.pc.onconnectionstatechange = null;
     peer.pc.close();
     peer.audio.srcObject = null;
+    this.pool.push(peer.audio); // keep the unlocked element for the next player
     this.publishPeers();
   }
 
