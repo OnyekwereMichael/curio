@@ -413,6 +413,11 @@ export function FactOrFictionPage() {
                   {voice.inVoice.length > 3 && <span className="fof-vnote">+{voice.inVoice.length - 3}</span>}
                 </span>
                 <button className="fof-vleave" onClick={leaveVoice} aria-label="Leave voice chat"><X size={13} /></button>
+                {new URLSearchParams(window.location.search).has('voicedebug') && (
+                  <pre style={{ position: 'fixed', left: 6, right: 6, bottom: 6, zIndex: 9999, margin: 0, padding: 8, fontSize: 10, lineHeight: 1.3, background: 'rgba(0,0,0,.85)', color: '#9f9', borderRadius: 8, pointerEvents: 'none', whiteSpace: 'pre-wrap' }}>
+                    {`me ${user?.id.slice(0, 4)} | inVoice ${voice.inVoice.map((i) => i.slice(0, 4)).join(',')} | connected ${voice.connected.map((i) => i.slice(0, 4)).join(',')}\n${voice.debug.join('\n')}`}
+                  </pre>
+                )}
               </>
             )}
           </div>
