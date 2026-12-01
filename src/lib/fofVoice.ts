@@ -19,18 +19,34 @@ function iceServers(): RTCIceServer[] {
   if (env.VITE_TURN_URL) {
     return [...STUN, { urls: env.VITE_TURN_URL.split(','), username: env.VITE_TURN_USERNAME, credential: env.VITE_TURN_CREDENTIAL }];
   }
-  return STUN;
+  // No TURN configured: fall back to a free public relay so players on mobile/strict networks can still connect.
+  // (Shared and rate-limited; set VITE_TURN_* to your own relay for reliable production use.)
+  return [
+    ...STUN,
+    {
+      urls: [
+        'turn:openrelay.metered.ca:80',
+        'turn:openrelay.metered.ca:443',
+        'turn:openrelay.metered.ca:443?transport=tcp',
+        'turns:openrelay.metered.ca:443?transport=tcp',
+      ],
+      username: 'openrelayproject',
+      credential: 'openrelayproject',
+    },
+  ];
 }
 
 type Signal =
   | { from: string; to: string; kind: 'offer' | 'answer'; sdp: RTCSessionDescriptionInit }
-  | { from: string; to: string; kind: 'ice'; candidate: RTCIceCandidateInit };
+  | { from: string; to: string; kind: 'ice'; candidate: RTCIceCandidateInit }
+  | { from: string; to: string; kind: 'redial' };
 
 interface Peer {
   pc: RTCPeerConnection;
   pendingIce: RTCIceCandidateInit[];
   audio: HTMLAudioElement;
   stopMeter?: () => void;
+  timer?: ReturnType<typeof setTimeout>;
 }
 
 export interface VoiceSnapshot {
@@ -192,17 +208,48 @@ export class FofVoice {
     pc.ontrack = (e) => {
       const remote = e.streams[0] ?? new MediaStream([e.track]);
       audio.srcObject = remote;
-      void audio.play().catch(() => {});
+      this.playAudio(audio);
       if (this.audioCtx) this.addMeter(peerId, remote, false);
     };
     pc.onconnectionstatechange = () => {
       this.publishPeers();
-      if (pc.connectionState === 'failed') {
-        // Could not connect (usually a restrictive network without a TURN relay). Drop it; presence will retry on re-join.
-        console.warn('voice: connection to a player failed');
+      if (pc.connectionState === 'connected') {
+        if (peer.timer) clearTimeout(peer.timer);
+        peer.timer = undefined;
+        this.playAudio(audio);
+      } else if (pc.connectionState === 'failed') {
+        this.retryPeer(peerId, pc);
+      } else if (pc.connectionState === 'disconnected') {
+        if (peer.timer) clearTimeout(peer.timer);
+        peer.timer = setTimeout(() => this.retryPeer(peerId, pc), 4000);
       }
     };
+    // Never stay stuck on "connecting": if nothing connects in 15s, start over.
+    peer.timer = setTimeout(() => this.retryPeer(peerId, pc), 15000);
     return peer;
+  }
+
+  /** Tears down a stuck/failed connection and redials (the smaller id dials; the other asks it to). */
+  private retryPeer(peerId: string, pc: RTCPeerConnection) {
+    const cur = this.peers.get(peerId);
+    if (!cur || cur.pc !== pc || pc.connectionState === 'connected' || !this.channel) return;
+    const inPresence = Object.keys(this.channel.presenceState()).includes(peerId);
+    this.dropPeer(peerId);
+    if (!inPresence) return;
+    if (this.userId < peerId) void this.call(peerId);
+    else this.send({ from: this.userId, to: peerId, kind: 'redial' });
+  }
+
+  /** Plays a remote stream; if the browser blocks autoplay, retries on the next tap/click. */
+  private playAudio(audio: HTMLAudioElement) {
+    if (this.audioCtx?.state === 'suspended') void this.audioCtx.resume().catch(() => {});
+    audio.play().catch(() => {
+      const retry = () => {
+        if (this.audioCtx?.state === 'suspended') void this.audioCtx.resume().catch(() => {});
+        void audio.play().catch(() => {});
+      };
+      document.addEventListener('pointerdown', retry, { once: true });
+    });
   }
 
   private async call(peerId: string) {
@@ -220,7 +267,12 @@ export class FofVoice {
   private async onSignal(sig: Signal) {
     if (!sig || sig.to !== this.userId || sig.from === this.userId) return;
     try {
-      if (sig.kind === 'offer') {
+      if (sig.kind === 'redial') {
+        if (this.userId < sig.from) {
+          this.dropPeer(sig.from);
+          await this.call(sig.from);
+        }
+      } else if (sig.kind === 'offer') {
         this.dropPeer(sig.from); // a fresh offer replaces any stale connection
         const peer = this.createPeer(sig.from);
         await peer.pc.setRemoteDescription(sig.sdp);
@@ -258,6 +310,7 @@ export class FofVoice {
     this.peers.delete(id);
     this.meters.delete(id);
     this.speakingSet.delete(id);
+    if (peer.timer) clearTimeout(peer.timer);
     peer.pc.onconnectionstatechange = null;
     peer.pc.close();
     peer.audio.srcObject = null;
