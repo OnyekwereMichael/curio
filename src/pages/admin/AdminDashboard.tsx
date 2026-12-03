@@ -739,16 +739,16 @@ export function AdminDashboard() {
           </div>
         </div>
 
-        {/* Fact or Fiction launch email #1 */}
+        {/* Fact or Fiction launch email #2 */}
         <div className="bg-paper rounded-2xl border border-rose-200/60 p-5 shadow-sm space-y-4">
           <div className="flex items-center justify-between flex-wrap gap-3">
             <div>
               <div className="flex items-center gap-2 mb-0.5">
                 <Mail size={15} className="text-rose-600" />
-                <span className="text-sm font-bold text-ink">Fact or Fiction teaser #1</span>
+                <span className="text-sm font-bold text-ink">Fact or Fiction teaser #2</span>
               </div>
               <p className="text-xs text-faded-ink">
-                Launch announcement email (goes live Friday 4 Dec) to every user who has not unsubscribed.
+                Venus answer + goldfish round email (game goes live Friday 4 Dec) to every user who has not unsubscribed.
               </p>
             </div>
             <button

@@ -1,6 +1,6 @@
 // supabase/functions/send-fact-or-fiction-teaser/index.ts
 //
-// Announcement emails for the Fact or Fiction launch (Friday 4 Dec 2026). Stage 1 is sent Mon 30 Nov.
+// Announcement emails for the Fact or Fiction launch (Friday 4 Dec 2026). Stage 1 (fof-teaser-1) went out Mon 30 Nov; stage 2 (fof-teaser-2, "The Venus answer is in") goes out Thu 3 Dec.
 //   POST {}                         send to everyone not yet sent this stage (skips unsubscribed)
 //   POST ?dry_run=1                 count only, sends nothing
 //   POST ?test_to=you@example.com   sends one copy to that address, logs nothing
@@ -15,7 +15,7 @@ const FROM_EMAIL = Deno.env.get("RESEND_FROM_EMAIL") ?? "business@mail.trycuri.a
 
 const supabase = createClient(SUPABASE_URL, SERVICE_ROLE_KEY);
 
-const HEADER_IMAGE = `${SITE_URL}/fact-or-fiction-header.gif`;
+const HEADER_IMAGE = `${SITE_URL}/fact-or-fiction-header-2.gif`;
 const FONT = "-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica Neue,Arial,sans-serif";
 
 function buildCors(req: Request) {
@@ -49,46 +49,39 @@ async function isAuthorised(req: Request): Promise<boolean> {
     }
 }
 
-function stepRow(n: number, last: boolean, body: string) {
-    return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 ${last ? 38 : 16}px;"><tr><td width="36" height="36" align="center" valign="middle" bgcolor="#D7442F" style="width:36px;height:36px;border-radius:18px;color:#FFFFFF;font-weight:700;font-size:16px;">${n}</td><td style="padding-left:16px;font-size:17px;line-height:1.6;color:#1C2B3A;">${body}</td></tr></table>`;
-}
-
 function buildHtml(firstName: string, unsubscribeLink: string): string {
-    const p = (m: number, html: string) =>
-        `<div style="font-size:18px;line-height:1.75;color:#7A8691;margin:0 0 ${m}px;">${html}</div>`;
     return `<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Curi is about to get a lot more fun</title></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>The Venus answer is in</title></head>
 <body style="margin:0;padding:0;background:#F6F4F0;">
-<div style="display:none;max-height:0;overflow:hidden;opacity:0;">Fact or Fiction drops Friday. Warm up your brain.</div>
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;">One day until Fact or Fiction. Are you ready?</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#F6F4F0"><tr><td align="center" style="padding:24px 12px;">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;background:#FFFFFF;border:1px solid #EFEADE;border-radius:24px;overflow:hidden;">
 <tr><td bgcolor="#D7442F" style="background:#D7442F;background-image:linear-gradient(135deg,#D7442F,#C34027);padding:36px 36px 0;font-family:${FONT};">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
 <td valign="top"><div style="font-size:36px;font-weight:700;color:#FFFFFF;line-height:1;">Curi</div><div style="font-size:16px;color:#FFFFFF;margin-top:12px;">Your daily word &amp; fact journal</div></td>
-<td align="right" valign="top"><span style="display:inline-block;background:#E2634D;color:#FFFFFF;font-size:14px;font-weight:700;padding:7px 14px;border-radius:999px;white-space:nowrap;">Mon 30 Nov</span></td>
+<td align="right" valign="top"><span style="display:inline-block;background:#E2634D;color:#FFFFFF;font-size:14px;font-weight:700;padding:7px 14px;border-radius:999px;white-space:nowrap;">Thu 3 Dec</span></td>
 </tr></table>
-<div style="font-size:32px;font-weight:700;color:#FFFFFF;margin-top:30px;line-height:1.15;">Fact or Fiction?</div>
-<div style="font-size:16px;color:#FBF7F1;margin-top:8px;padding-bottom:22px;">Lands in Curi this Friday, 4 December</div>
+<div style="font-size:32px;font-weight:700;color:#FFFFFF;margin-top:30px;line-height:1.15;">Venus checked.<br>Goldfish next.</div>
+<div style="font-size:16px;color:#FBF7F1;margin-top:8px;padding-bottom:6px;">Fact or Fiction goes live tomorrow, Friday 4 December</div>
 </td></tr>
-<tr><td bgcolor="#C34027" style="background:#C34027;padding:0;line-height:0;font-size:0;"><img src="${HEADER_IMAGE}" width="600" alt="Two cards, Fact and Fiction, floating above a question mark" style="display:block;width:100%;max-width:600px;height:auto;border:0;"></td></tr>
+<tr><td bgcolor="#C34027" style="background:#C34027;padding:0;line-height:0;font-size:0;"><img src="${HEADER_IMAGE}" width="600" alt="A spinning Venus with a moon, next to a countdown card showing 1 day to go" style="display:block;width:100%;max-width:600px;height:auto;border:0;"></td></tr>
 <tr><td height="6" bgcolor="#F0A18A" style="height:6px;line-height:6px;font-size:0;background:#F0A18A;">&nbsp;</td></tr>
 <tr><td style="padding:42px 36px 12px;font-family:${FONT};">
 <div style="font-size:32px;font-weight:700;color:#1C2B3A;margin:0 0 22px;">Hi ${esc(firstName)},</div>
-${p(22, "Quick one before your week gets busy. Something new is landing in Curi this Friday, and it's a little bit addictive.")}
-${p(30, "A claim pops up on your screen. It sounds legit. Maybe too legit. You have a few seconds to call it: fact or fiction?")}
-<div style="background:#FBF7F1;border:1px solid #EFEADE;border-radius:20px;padding:26px 28px;font-size:18px;line-height:1.7;color:#1C2B3A;margin:0 0 38px;">Meet <b style="color:#D7442F;">Fact or Fiction</b>. It goes live on <b style="color:#D7442F;">Friday 4 December</b>, right inside Curi.</div>
-<div style="font-size:12px;font-weight:700;color:#D7442F;letter-spacing:0.8px;margin:0 0 16px;">HOW IT WORKS</div>
-${stepRow(1, false, "<b>Read the claim.</b> It could be wild. It could be true.")}
-${stepRow(2, false, "<b>Make the call.</b> Fact or fiction. No overthinking.")}
-${stepRow(3, true, "<b>Learn the real story.</b> Then keep it for good.")}
-${p(30, "Your only job until Friday is to open Curi each day so you walk in ready.")}
+<div style="font-size:18px;line-height:1.75;color:#7A8691;margin:0 0 22px;">One day to go. Fact or Fiction goes live <b style="color:#D7442F;">tomorrow, Friday 4 December</b>. First, the answer you've been waiting for.</div>
+<div style="background:#FBF7F1;border:1px solid #EFEADE;border-radius:20px;padding:26px 28px;margin:0 0 30px;">
+<div style="font-size:12px;font-weight:700;color:#D7442F;letter-spacing:0.8px;">THE VENUS ANSWER</div>
+<div style="font-size:22px;font-weight:700;color:#1C2B3A;margin:8px 0 12px;">Fact.</div>
+<div style="font-size:17px;line-height:1.7;color:#1C2B3A;">Venus spins so slowly that one day there lasts about 243 Earth days. Its year, going around the Sun, takes only about 225. So yes, a day on Venus really is longer than its year.</div>
+</div>
+<div style="font-size:18px;line-height:1.75;color:#7A8691;margin:0 0 38px;">That's the whole idea behind Fact or Fiction. The stuff that sounds fake is often the stuff that's true, and the other way round.</div>
 <div style="background:#FBF7F1;border:1px dashed #F0A18A;border-radius:20px;padding:24px 28px;margin:0 0 38px;">
-<div style="font-size:12px;font-weight:700;color:#D7442F;letter-spacing:0.8px;">WARM-UP ROUND</div>
-<div style="font-size:19px;font-weight:700;color:#1C2B3A;margin:8px 0 10px;line-height:1.4;">A day on Venus is longer than a year on Venus.</div>
-<div style="font-size:15px;color:#7A8691;line-height:1.6;">Fact or fiction? Hold your answer. We reveal it on Wednesday 2 December.</div>
+<div style="font-size:12px;font-weight:700;color:#D7442F;letter-spacing:0.8px;">ROUND TWO</div>
+<div style="font-size:19px;font-weight:700;color:#1C2B3A;margin:8px 0 10px;line-height:1.4;">Goldfish only have a 3 second memory.</div>
+<div style="font-size:15px;color:#7A8691;line-height:1.6;">Fact or fiction? Trust your gut. The answer lands tomorrow, Friday 4 December, with the game.</div>
 </div>
 <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="#D7442F" style="border-radius:16px;"><a href="${esc(SITE_URL)}/home" style="display:inline-block;padding:20px 38px;font-size:19px;font-weight:700;color:#FFFFFF;text-decoration:none;">Open Curi</a></td></tr></table>
-<div style="font-size:15px;color:#7A8691;margin-top:20px;">See you Wednesday for the answer.</div>
+<div style="font-size:15px;color:#7A8691;margin-top:20px;">P.S. Tomorrow morning, we reveal the goldfish answer and the game goes live.</div>
 <div style="border-top:1px solid #EFEADE;margin:40px 0 22px;"></div>
 <div style="font-size:14px;color:#A9B2B8;line-height:1.8;padding-bottom:30px;">You're receiving this because you signed up for Curi.<br>&#10022; Curi &middot; Learn something new, one day at a time.<br><a href="${esc(unsubscribeLink)}" style="color:#A9B2B8;">Unsubscribe</a></div>
 </td></tr>
@@ -100,26 +93,20 @@ ${p(30, "Your only job until Friday is to open Curi each day so you walk in read
 function buildText(firstName: string, unsubscribeLink: string): string {
     return `Hi ${firstName},
 
-Quick one before your week gets busy. Something new is landing in Curi this Friday, and it's a little bit addictive.
+One day to go. Fact or Fiction goes live tomorrow, Friday 4 December. First, the answer you've been waiting for.
 
-A claim pops up on your screen. It sounds legit. Maybe too legit. You have a few seconds to call it: fact or fiction?
+THE VENUS ANSWER
+Fact. Venus spins so slowly that one day there lasts about 243 Earth days. Its year, going around the Sun, takes only about 225. So yes, a day on Venus really is longer than its year.
 
-Meet Fact or Fiction. It goes live on Friday 4 December, right inside Curi.
+That's the whole idea behind Fact or Fiction. The stuff that sounds fake is often the stuff that's true, and the other way round.
 
-HOW IT WORKS
-1. Read the claim. It could be wild. It could be true.
-2. Make the call. Fact or fiction. No overthinking.
-3. Learn the real story. Then keep it for good.
-
-Your only job until Friday is to open Curi each day so you walk in ready.
-
-WARM-UP ROUND
-A day on Venus is longer than a year on Venus.
-Fact or fiction? Hold your answer. We reveal it on Wednesday 2 December.
+ROUND TWO
+Goldfish only have a 3 second memory.
+Fact or fiction? Trust your gut. The answer lands tomorrow, Friday 4 December, with the game.
 
 Open Curi: ${SITE_URL}/home
 
-See you Wednesday for the answer.
+P.S. Tomorrow morning, we reveal the goldfish answer and the game goes live.
 
 You're receiving this because you signed up for Curi.
 Unsubscribe: ${unsubscribeLink}`;
@@ -138,13 +125,14 @@ Deno.serve(async (req) => {
         const url = new URL(req.url);
         const dryRun = url.searchParams.get("dry_run") === "1";
         const testTo = url.searchParams.get("test_to");
-        const campaign = "fof-teaser-1";
-        const subject = "Curi is about to get a lot more fun";
+        const campaign = "fof-teaser-2";
+        const subject = "The Venus answer is in";
         const from = `Michael from Curi <${FROM_EMAIL}>`;
 
         // Never send an email whose header picture is not live yet.
         const img = await fetch(HEADER_IMAGE, { method: "HEAD" });
-        if (!img.ok) return json({ error: `Header image not live yet (${HEADER_IMAGE} returned ${img.status}). Deploy the site first.` }, cors, 409);
+        // The site falls back to index.html for unknown paths (200 + text/html), so check the type too.
+        if (!img.ok || !(img.headers.get("content-type") ?? "").startsWith("image/")) return json({ error: `Header image not live yet (${HEADER_IMAGE} returned ${img.status} ${img.headers.get("content-type")}). Deploy the site first.` }, cors, 409);
 
         if (testTo) {
             const link = `${SITE_URL}/unsubscribed`;
