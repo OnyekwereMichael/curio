@@ -1,6 +1,7 @@
 // supabase/functions/get-turn-credentials/index.ts
-// Mints short-lived TURN relay credentials (Cloudflare Realtime TURN) for voice chat, so the
-// relay secret never ships to the browser. Needs secrets: CF_TURN_KEY_ID, CF_TURN_API_TOKEN.
+// Returns TURN relay servers for voice chat so the secret never ships to the browser.
+// Metered (free tier): secrets METERED_DOMAIN (e.g. myapp.metered.live) + METERED_API_KEY.
+// Cloudflare (optional): secrets CF_TURN_KEY_ID + CF_TURN_API_TOKEN.
 
 function corsHeaders(req: Request) {
   return {
@@ -13,26 +14,37 @@ function corsHeaders(req: Request) {
   };
 }
 
-Deno.serve(async (req) => {
+Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders(req) });
+  const headers = { ...corsHeaders(req), "Content-Type": "application/json" };
+  const fail = (error: string, status: number) =>
+    new Response(JSON.stringify({ error }), { status, headers });
+
+  const domain = Deno.env.get("METERED_DOMAIN");
+  const apiKey = Deno.env.get("METERED_API_KEY");
+  if (domain && apiKey) {
+    const res = await fetch(
+      `https://${domain}/api/v1/turn/credentials?apiKey=${encodeURIComponent(apiKey)}`,
+    );
+    if (!res.ok) return fail(`Metered error ${res.status}`, 502);
+    const iceServers = await res.json(); // already an array of RTCIceServer
+    return new Response(JSON.stringify({ iceServers }), { status: 200, headers });
+  }
 
   const keyId = Deno.env.get("CF_TURN_KEY_ID");
   const token = Deno.env.get("CF_TURN_API_TOKEN");
-  const headers = { ...corsHeaders(req), "Content-Type": "application/json" };
-  if (!keyId || !token) {
-    return new Response(JSON.stringify({ error: "TURN not configured" }), { status: 503, headers });
+  if (keyId && token) {
+    const res = await fetch(
+      `https://rtc.live.cloudflare.com/v1/turn/keys/${keyId}/credentials/generate-ice-servers`,
+      {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ ttl: 86400 }),
+      },
+    );
+    if (!res.ok) return fail(`Cloudflare error ${res.status}`, 502);
+    return new Response(await res.text(), { status: 200, headers });
   }
 
-  const res = await fetch(
-    `https://rtc.live.cloudflare.com/v1/turn/keys/${keyId}/credentials/generate-ice-servers`,
-    {
-      method: "POST",
-      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ ttl: 86400 }),
-    },
-  );
-  if (!res.ok) {
-    return new Response(JSON.stringify({ error: "TURN provider error", status: res.status }), { status: 502, headers });
-  }
-  return new Response(await res.text(), { status: 200, headers });
+  return fail("TURN not configured", 503);
 });
