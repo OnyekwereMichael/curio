@@ -1,7 +1,8 @@
 // supabase/functions/get-turn-credentials/index.ts
-// Returns TURN relay servers for voice chat so the secret never ships to the browser.
-// Metered (free tier): secrets METERED_DOMAIN (e.g. myapp.metered.live) + METERED_API_KEY.
-// Cloudflare (optional): secrets CF_TURN_KEY_ID + CF_TURN_API_TOKEN.
+// Returns TURN relay servers for voice chat so the password never ships in the frontend bundle.
+// Metered static credentials: secrets METERED_USERNAME + METERED_PASSWORD.
+// Metered legacy API key (optional): METERED_DOMAIN + METERED_API_KEY.
+// Cloudflare (optional): CF_TURN_KEY_ID + CF_TURN_API_TOKEN.
 
 function corsHeaders(req: Request) {
   return {
@@ -20,6 +21,26 @@ Deno.serve(async (req: Request) => {
   const fail = (error: string, status: number) =>
     new Response(JSON.stringify({ error }), { status, headers });
 
+  const user = Deno.env.get("METERED_USERNAME")?.trim();
+  const pass = Deno.env.get("METERED_PASSWORD")?.trim();
+  if (user && pass) {
+    const host = "global.relay.metered.ca";
+    const iceServers = [
+      { urls: `stun:stun.relay.metered.ca:80` },
+      {
+        urls: [
+          `turn:${host}:80`,
+          `turn:${host}:80?transport=tcp`,
+          `turn:${host}:443`,
+          `turns:${host}:443?transport=tcp`,
+        ],
+        username: user,
+        credential: pass,
+      },
+    ];
+    return new Response(JSON.stringify({ iceServers }), { status: 200, headers });
+  }
+
   const domain = Deno.env.get("METERED_DOMAIN");
   const apiKey = Deno.env.get("METERED_API_KEY");
   if (domain && apiKey) {
@@ -27,8 +48,7 @@ Deno.serve(async (req: Request) => {
       `https://${domain}/api/v1/turn/credentials?apiKey=${encodeURIComponent(apiKey)}`,
     );
     if (!res.ok) return fail(`Metered error ${res.status}`, 502);
-    const iceServers = await res.json(); // already an array of RTCIceServer
-    return new Response(JSON.stringify({ iceServers }), { status: 200, headers });
+    return new Response(JSON.stringify({ iceServers: await res.json() }), { status: 200, headers });
   }
 
   const keyId = Deno.env.get("CF_TURN_KEY_ID");
