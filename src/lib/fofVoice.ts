@@ -19,21 +19,29 @@ function iceServers(): RTCIceServer[] {
   if (env.VITE_TURN_URL) {
     return [...STUN, { urls: env.VITE_TURN_URL.split(','), username: env.VITE_TURN_USERNAME, credential: env.VITE_TURN_CREDENTIAL }];
   }
-  // No TURN configured: fall back to a free public relay so players on mobile/strict networks can still connect.
-  // (Shared and rate-limited; set VITE_TURN_* to your own relay for reliable production use.)
-  return [
-    ...STUN,
-    {
-      urls: [
-        'turn:openrelay.metered.ca:80',
-        'turn:openrelay.metered.ca:443',
-        'turn:openrelay.metered.ca:443?transport=tcp',
-        'turns:openrelay.metered.ca:443?transport=tcp',
-      ],
-      username: 'openrelayproject',
-      credential: 'openrelayproject',
-    },
-  ];
+  // The old free public relay (openrelay.metered.ca) no longer exists: its DNS now points at a dead address, so it was
+  // useless. Relay servers now come from the get-turn-credentials edge function (see loadRelays).
+  return STUN;
+}
+
+/** Fetches relay (TURN) servers from our edge function; cached for the session. Falls back to STUN-only. */
+let relayCache: Promise<RTCIceServer[]> | null = null;
+function loadRelays(): Promise<RTCIceServer[]> {
+  if (!relayCache) {
+    relayCache = supabase.functions
+      .invoke('get-turn-credentials')
+      .then(({ data, error }) => {
+        const list = (data as { iceServers?: RTCIceServer | RTCIceServer[] } | null)?.iceServers;
+        if (error || !list) throw error ?? new Error('no ice servers');
+        return Array.isArray(list) ? list : [list];
+      })
+      .catch((e) => {
+        console.warn('[voice] no TURN relay available', e);
+        relayCache = null;
+        return [] as RTCIceServer[];
+      });
+  }
+  return relayCache;
 }
 
 type Signal =
@@ -107,6 +115,7 @@ export class FofVoice {
   }
 
   private pool: HTMLAudioElement[] = [];
+  private relays: RTCIceServer[] = [];
 
   private unlockAudio() {
     try {
@@ -137,6 +146,10 @@ export class FofVoice {
     // iOS/Safari only allows sound that was unlocked INSIDE the tap. So, before any await, unlock the audio engine and
     // a small pool of <audio> elements; remote players' audio is later played through these already-unlocked elements.
     this.unlockAudio();
+    const relaysReady = loadRelays().then((r) => {
+      this.relays = r;
+      this.log(r.length ? 'relay ready' : 'NO relay (cross-network may fail)');
+    });
 
     let listenOnly = false;
     try {
@@ -174,6 +187,8 @@ export class FofVoice {
           }
         });
       });
+      if (gen !== this.gen) return;
+      await relaysReady; // have relay servers before the first call is made
       if (gen !== this.gen) return;
       await channel.track({ at: Date.now() });
       this.meterTimer = setInterval(() => this.pollMeters(), 150);
@@ -230,7 +245,7 @@ export class FofVoice {
   }
 
   private createPeer(peerId: string): Peer {
-    const pc = new RTCPeerConnection({ iceServers: iceServers() });
+    const pc = new RTCPeerConnection({ iceServers: [...iceServers(), ...this.relays] });
     let audio = this.pool.pop();
     if (!audio) {
       audio = new Audio();
