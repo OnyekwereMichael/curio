@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence } from 'framer-motion';
-import { CalendarClock, Trophy } from 'lucide-react';
+import { CalendarClock} from 'lucide-react';
 import { AppShell } from '../../components/AppShell';
 import { ErrorState } from '../../components/ErrorState';
 import { LeaderboardPodium } from '../../components/LeaderboardPodium';
