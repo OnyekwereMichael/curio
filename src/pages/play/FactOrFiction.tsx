@@ -84,7 +84,7 @@ export function FactOrFictionPage() {
   const [muted, setMuted] = useState(arcade.isMuted());
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [reward, setReward] = useState<{ key: string; result: FofRewardResult } | null>(null);
-  const { voice, join: joinVoice, leave: leaveVoice, setMic } = useFofVoice(roomId, user?.id);
+  const { voice, join: joinVoice, leave: leaveVoice, setMic, muteOthers } = useFofVoice(roomId, user?.id, state?.room.hostId);
   useEffect(() => { if (voice.error) toast(voice.error); }, [voice.error]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const fxRef = useRef<HTMLDivElement>(null);
@@ -405,13 +405,24 @@ export function FactOrFictionPage() {
                   </button>
                 )}
                 <span className="fof-vpeople">
-                  {voice.inVoice.slice(0, 3).map((id) => (
-                    <span key={id} className={`fof-vav ${voice.speaking.includes(id) ? 'talk' : ''} ${id === user?.id || voice.connected.includes(id) ? '' : 'wait'}`}>
-                      {players.find((x) => x.userId === id)?.avatar ?? '👤'}
-                    </span>
-                  ))}
+                  {[...voice.inVoice].sort((a, b) => Number(voice.speaking.includes(b)) - Number(voice.speaking.includes(a))).slice(0, 3).map((id) => {
+                    const canMute = room?.hostId === user?.id && id !== user?.id && voice.speaking.includes(id);
+                    return (
+                      <span key={id} className={`fof-vav ${voice.speaking.includes(id) ? 'talk' : ''} ${id === user?.id || voice.connected.includes(id) ? '' : 'wait'}`}
+                        title={canMute ? 'Tap to mute this player' : undefined}
+                        style={canMute ? { cursor: 'pointer' } : undefined}
+                        onClick={canMute ? () => { arcade.click(); muteOthers(id); } : undefined}>
+                        {players.find((x) => x.userId === id)?.avatar ?? '👤'}
+                      </span>
+                    );
+                  })}
                   {voice.inVoice.length > 3 && <span className="fof-vnote">+{voice.inVoice.length - 3}</span>}
                 </span>
+                {room?.hostId === user?.id && voice.inVoice.length > 1 && (
+                  <button className="fof-vbtn" onClick={() => { arcade.click(); muteOthers('all'); }} aria-label="Mute everyone else" title="Mute everyone else">
+                    <MicOff size={14} /> All
+                  </button>
+                )}
                 <button className="fof-vleave" onClick={leaveVoice} aria-label="Leave voice chat"><X size={13} /></button>
                 {new URLSearchParams(window.location.search).has('voicedebug') && (
                   <pre style={{ position: 'fixed', left: 6, right: 6, bottom: 6, zIndex: 9999, margin: 0, padding: 8, fontSize: 10, lineHeight: 1.3, background: 'rgba(0,0,0,.85)', color: '#9f9', borderRadius: 8, pointerEvents: 'none', whiteSpace: 'pre-wrap' }}>
@@ -506,14 +517,14 @@ export function FactOrFictionPage() {
               const mineOn = !!me?.picks.includes(k);
               return (
                 <button key={k} className={`fof-chip ${mineOn ? 'on' : pickers.length ? 'some' : ''}`} onClick={() => togglePick(k)}>
-                  {FOF_CATEGORIES[k].icon} {FOF_CATEGORIES[k].label}
-                  {pickers.length > 0 && <span className="fof-pickers">{pickers.map((p) => p.avatar).join('')}</span>}
+                  {pickers.length > 0 && <span className="fof-pickers">{pickers.slice(0, 2).map((p) => p.avatar).join('')}{pickers.length > 2 ? `+${pickers.length - 2}` : ''}</span>}
+                  <span className="fof-chiplabel">{FOF_CATEGORIES[k].icon} {FOF_CATEGORIES[k].label}</span>
                 </button>
               );
             })}
           </div>
           <p className="fof-muted" style={{ margin: '10px 0 0' }}>
-            Playing: {room.categories.length >= 6 ? 'everything' : room.categories.map((c) => FOF_CATEGORIES[c].label).join(', ')}
+            Playing: {room.categories.length >= Object.keys(FOF_CATEGORIES).length ? 'everything' : room.categories.map((c) => FOF_CATEGORIES[c].label).join(', ')}
           </p>
           <div className="fof-settitle">Rounds{isHost ? '' : ' · host chooses'}</div>
           <div className="fof-chips">
@@ -536,15 +547,17 @@ export function FactOrFictionPage() {
           <div className="fof-reward"><span><Trophy size={16} /> Winner earns +{state.reward.amount} XP</span><small>Needs {state.reward.minPlayers}+ players on different devices</small></div>
         )}
 
-        {isHost ? (
-          <button
-            className="fof-btn primary"
-            disabled={!canStart}
-            onClick={() => { arcade.unlock(); run(() => startFof(room.id), 'Could not start the game.'); }}
-          >
-            {players.length >= 2 ? 'Start game' : 'Waiting for 2+ players'}
-          </button>
-        ) : waiting}
+        <div className="fof-dock">
+          {isHost ? (
+            <button
+              className="fof-btn primary"
+              disabled={!canStart}
+              onClick={() => { arcade.unlock(); run(() => startFof(room.id), 'Could not start the game.'); }}
+            >
+              {players.length >= 2 ? `Start game · ${players.length} player${players.length === 1 ? '' : 's'}` : 'Waiting for 2+ players'}
+            </button>
+          ) : waiting}
+        </div>
         <button className="fof-btn ghost" onClick={handleExit}>{isHost && players.length > 1 ? 'Close room' : 'Leave room'}</button>
       </>,
     );
@@ -591,9 +604,11 @@ export function FactOrFictionPage() {
           </div>
         </div>
         {banner && <div className={`fof-reward ${banner.tone}`}>{banner.text}</div>}
-        {isHost ? (
-          <button className="fof-btn primary" disabled={busy} onClick={() => { arcade.click(); run(() => playFofAgain(room.id), 'Could not restart.'); }}>Play again</button>
-        ) : waiting}
+        <div className="fof-dock">
+          {isHost ? (
+            <button className="fof-btn primary" disabled={busy} onClick={() => { arcade.click(); run(() => playFofAgain(room.id), 'Could not restart.'); }}>Play again</button>
+          ) : waiting}
+        </div>
         <button className="fof-btn ghost" onClick={handleExit}>{isHost ? 'Close room' : 'Leave room'}</button>
       </>,
     );
@@ -619,7 +634,7 @@ export function FactOrFictionPage() {
           <i style={{ width: `${(on / 20) * 100}%` }} />
         </div>
         <div className={`fof-secs ${danger ? 'danger' : ''}`}>{secsLeft}</div>
-        <div className="fof-card fof-stmt"><div>{prompt.text}</div></div>
+        <div className="fof-card fof-stmt"><div><span className="fof-qmark" aria-hidden="true">“</span>{prompt.text}</div></div>
         <div className="fof-stack">
           <button className={`fof-btn fact big ${myChoice === true ? 'chosen' : ''} ${myChoice === false ? 'dim' : ''}`} disabled={hasVoted ? myChoice !== true : timeUp} onClick={() => handleVote(true)}><Check size={22} /> Fact</button>
           <button className={`fof-btn fiction big ${myChoice === false ? 'chosen' : ''} ${myChoice === true ? 'dim' : ''}`} disabled={hasVoted ? myChoice !== false : timeUp} onClick={() => handleVote(false)}><X size={22} /> Fiction</button>
@@ -657,7 +672,7 @@ export function FactOrFictionPage() {
         {byRound.map((p, i) => {
           const pts = results.get(p.userId)?.points ?? 0;
           return (
-            <div key={p.userId} className={`fof-pick ${p.userId === user?.id ? 'me' : ''}`} style={{ animationDelay: `${0.9 + i * 0.08}s` }}>
+            <div key={p.userId} className={`fof-pick ${p.userId === user?.id ? 'me' : ''}`} style={{ animationDelay: `${0.9 + Math.min(i, 8) * 0.07}s` }}>
               <span className="fof-av" style={{ fontSize: 26 }}>{p.avatar}</span>
               <span className="fof-nm">{p.name}{p.userId === user?.id && <span className="fof-muted"> (you)</span>}</span>
               {chip(p)}
@@ -666,11 +681,13 @@ export function FactOrFictionPage() {
           );
         })}
       </div>
-      {isHost || hostStale ? (
-        <button className="fof-btn primary" disabled={busy} onClick={() => { arcade.click(); run(() => nextFofRound(room.id, round), 'Could not continue.'); }}>
-          {last ? 'Final results' : 'Next round'}
-        </button>
-      ) : waiting}
+      <div className="fof-dock">
+        {isHost || hostStale ? (
+          <button className="fof-btn primary" disabled={busy} onClick={() => { arcade.click(); run(() => nextFofRound(room.id, round), 'Could not continue.'); }}>
+            {last ? 'Final results' : 'Next round'}
+          </button>
+        ) : waiting}
+      </div>
     </>,
   );
 }
