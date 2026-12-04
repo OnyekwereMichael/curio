@@ -49,21 +49,29 @@ export function DailyQuestsPanel() {
         ))}
       </div>
       {lines.length > 0 && (
-        <div className="bg-surface rounded-card border border-line shadow-card px-4 py-3 font-ui" aria-label="XP earned today">
-          <p className="text-xs font-bold uppercase tracking-wider text-ink-500 mb-2">Earned today</p>
-          <ul className="flex flex-col gap-1.5">
-            {lines.map((l) => (
-              <li key={l.label} className="flex items-center justify-between text-sm">
-                <span className="text-ink-900">{l.label}</span>
-                <span className="font-semibold text-gold-700">+{l.amount} XP</span>
-              </li>
-            ))}
-          </ul>
-          <div className="flex items-center justify-between text-sm font-bold border-t border-line mt-2 pt-2">
-            <span>Total</span>
-            <span className="text-gold-700">+{lines.reduce((n, l) => n + l.amount, 0)} XP</span>
+        <>
+          <div className="flex items-baseline justify-between mt-1">
+            <h2 className="font-display text-heading font-bold text-ink-900">Earned today</h2>
+            <span className="text-xs text-ink-500 font-ui">
+              {lines.length} {lines.length === 1 ? 'source' : 'sources'}
+            </span>
           </div>
-        </div>
+          <div className="bg-surface rounded-card border border-line shadow-card divide-y divide-line" aria-label="XP earned today">
+            {lines.map((l) => (
+              <div key={l.label} className="flex items-center gap-3 px-4 py-3.5 font-ui">
+                <span className="w-5 h-5 rounded-full flex items-center justify-center flex-shrink-0 bg-gold-50 text-gold-700">
+                  <Check size={12} strokeWidth={3} />
+                </span>
+                <span className="flex-1 text-sm font-medium text-ink-900">{l.label}</span>
+                <XpChip amount={l.amount} />
+              </div>
+            ))}
+            <div className="flex items-center gap-3 px-4 py-3.5 font-ui bg-paper/60 rounded-b-card">
+              <span className="flex-1 text-sm font-bold text-ink-900">Total</span>
+              <XpChip amount={lines.reduce((n, l) => n + l.amount, 0)} />
+            </div>
+          </div>
+        </>
       )}
     </section>
   );

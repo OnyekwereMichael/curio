@@ -50,43 +50,60 @@ export function StreakCalendar() {
         return <div className="h-24 bg-ink-900/5 rounded-card animate-pulse" />;
     }
 
+    const statuses = days.map((d) => getDayStatus(d));
+    const perfectCount = statuses.filter((x) => x === 'perfect').length;
+    const activeCount = statuses.filter((x) => x !== 'none').length;
+    const today = days[days.length - 1];
+
     return (
-        <div className="bg-surface rounded-card border border-line p-5 shadow-card font-ui">
-            <p className="text-xs font-bold tracking-wider uppercase text-ink-500 mb-3">Last 30 days</p>
-            <div className="grid grid-cols-10 gap-1.5">
-                {days.map((dateStr) => {
-                    const status = getDayStatus(dateStr);
-                    return (
-                        <div
-                            key={dateStr}
-                            title={dateStr}
-                            className="aspect-square rounded-tag flex items-center justify-center"
-                        >
-                            {status === 'perfect' ? (
-                                <div className="w-full h-full rounded-tag bg-gold-50 flex items-center justify-center">
-                                    <Star size={12} className="text-gold-500 fill-gold-500" />
-                                </div>
-                            ) : status === 'active' ? (
-                                <div className="w-full h-full rounded-tag bg-moss-50 flex items-center justify-center">
-                                    <Circle size={8} className="text-moss-600 fill-moss-600" />
-                                </div>
-                            ) : (
-                                <div className="w-full h-full rounded-tag bg-ink-900/5" />
-                            )}
-                        </div>
-                    );
-                })}
+        <section className="flex flex-col gap-4 font-ui" aria-label="Last 30 days">
+            <div className="flex items-baseline justify-between">
+                <h2 className="font-display text-heading font-bold text-ink-900">Last 30 days</h2>
+                <span className="text-xs text-ink-500">{activeCount} active {activeCount === 1 ? 'day' : 'days'}</span>
             </div>
-            <div className="flex items-center gap-4 mt-4 text-xs text-ink-500">
-                <div className="flex items-center gap-1.5">
-                    <Star size={11} className="text-gold-500 fill-gold-500" />
-                    <span>Perfect quiz</span>
+            <div className="bg-surface rounded-card border border-line shadow-card overflow-hidden">
+                <div className="px-6 py-7">
+                    <div className="grid grid-cols-6 gap-3.5 sm:grid-cols-10 sm:gap-3">
+                        {days.map((dateStr, i) => {
+                            const status = statuses[i];
+                            const isToday = dateStr === today;
+                            return (
+                                <div
+                                    key={dateStr}
+                                    title={dateStr}
+                                    className={`aspect-square rounded-tag flex items-center justify-center ${isToday ? 'ring-2 ring-ember-600 ring-offset-[3px] ring-offset-surface' : ''}`}
+                                >
+                                    {status === 'perfect' ? (
+                                        <div className="w-full h-full rounded-tag bg-gold-50 border border-gold-500/40 flex items-center justify-center">
+                                            <Star size={16} className="text-gold-500 fill-gold-500" />
+                                        </div>
+                                    ) : status === 'active' ? (
+                                        <div className="w-full h-full rounded-tag bg-moss-50 border border-moss-600/25 flex items-center justify-center">
+                                            <Circle size={10} className="text-moss-600 fill-moss-600" />
+                                        </div>
+                                    ) : (
+                                        <div className="w-full h-full rounded-tag bg-ink-900/5" />
+                                    )}
+                                </div>
+                            );
+                        })}
+                    </div>
                 </div>
-                <div className="flex items-center gap-1.5">
-                    <Circle size={7} className="text-moss-600 fill-moss-600" />
-                    <span>Active</span>
+                <div className="grid grid-cols-3 divide-x divide-line border-t border-line text-center">
+                    <div className="px-3 py-5">
+                        <p className="text-lg font-bold text-ink-900 tabular-nums">{activeCount}</p>
+                        <p className="text-xs text-ink-500 mt-1">Active days</p>
+                    </div>
+                    <div className="px-3 py-5">
+                        <p className="text-lg font-bold text-ink-900 tabular-nums">{perfectCount}</p>
+                        <p className="text-xs text-ink-500 mt-1">Perfect quizzes</p>
+                    </div>
+                    <div className="px-4 py-5 flex flex-col items-start justify-center gap-2.5 text-xs text-ink-500">
+                        <span className="flex items-center gap-1.5"><Star size={11} className="text-gold-500 fill-gold-500" />Perfect quiz</span>
+                        <span className="flex items-center gap-1.5"><Circle size={7} className="text-moss-600 fill-moss-600" />Active</span>
+                    </div>
                 </div>
             </div>
-        </div>
+        </section>
     );
 }

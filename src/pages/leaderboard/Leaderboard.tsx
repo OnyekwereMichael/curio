@@ -91,13 +91,13 @@ export function LeaderboardPage() {
 
   return (
     <AppShell title="Leaderboard">
-      <div className="px-4 py-5 w-full max-w-xl mx-auto flex flex-col gap-5">
+      <div className="py-5 w-full  flex flex-col gap-5">
         <header className="flex flex-col gap-1">
-          <h1 className="font-display text-display font-bold text-ink-900 flex items-center gap-2">
-            <Trophy size={26} className="text-gold-500" />
+          <h1 className="font-display text-display font-bold text-ink-900 flex items-center gap-2 max-sm:text-[28px]">
+            {/* <Trophy size={26} className="text-gold-500" /> */}
             {LEADERBOARD_COPY.title}
           </h1>
-          <p className="text-sm text-ink-500 font-ui">{LEADERBOARD_COPY.subtitle}</p>
+          <p className="text-sm text-ink-500 font-ui leading-6">{LEADERBOARD_COPY.subtitle}</p>
         </header>
 
         <SegmentedControl aria-label="Leaderboard period" options={PERIOD_OPTIONS} value={period} onChange={setPeriod} />

@@ -103,7 +103,7 @@ export function ReviewSessionPage() {
           <div className="flex-1 flex flex-col items-center justify-center text-center gap-3">
             <Otter mood="sleepy" size={88} />
             <h1 className="font-display text-title font-bold text-ink-900">All caught up</h1>
-            <p className="text-sm text-ink-500 max-w-xs">
+            <p className="text-sm text-ink-500 max-w-xs leading-6">
               {nextDueAt
                 ? `Nothing is due right now. Your next review is ${whenLabel(nextDueAt)}.`
                 : 'Nothing is due right now. Save a few more words or facts to build your review.'}
