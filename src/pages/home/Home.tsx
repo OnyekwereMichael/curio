@@ -181,7 +181,7 @@ export function HomeScreen() {
           /> */}
           <div>
             <p className="text-ink-500 text-base font-medium mb-1 font-ui">{greeting} 👋</p>
-            <h1 className="font-display text-display font-bold text-ink-900 leading-tight">
+            <h1 className="font-display text-display font-bold text-ink-900 leading-tight max-sm:text-[28px]">
               {firstName}, here's your daily dose.
             </h1>
             <p className="text-ink-500 text-sm font-ui mt-1">

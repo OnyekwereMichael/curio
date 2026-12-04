@@ -1,7 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import { useCallback, useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Swords, CheckCircle2, EyeOff, Users, ChevronRight, Zap, Flame, Timer, Share2, Trophy, Clock } from 'lucide-react';
+import { Swords, CheckCircle2, EyeOff, Users, ChevronRight, Zap, Flame, Share2 } from 'lucide-react';
 import { AppShell } from '../../components/AppShell';
 import { getPlayModes } from '../../services/games';
 import { fofRoomExists } from '../../services/factOrFiction';
@@ -25,7 +25,7 @@ const MODE_INFO: Record<string, { blurb: string; chips: string[]; reward: string
   },
   'fact-or-fiction': {
     blurb: 'Everyone votes true or false on surprising facts. Best score wins the room.',
-    chips: ['2 to 8 players', 'Live'],
+    chips: ['2 to 100 players', 'Live'],
     reward: 'Winner earns +10 XP (3+ players)',
   },
   'bluff': {
@@ -35,21 +35,17 @@ const MODE_INFO: Record<string, { blurb: string; chips: string[]; reward: string
   },
 };
 
-function Pill({ icon: Icon, children, tone = 'light' }: { icon?: React.ElementType; children: React.ReactNode; tone?: 'light' | 'gold' }) {
+/** One cell of the stats strip (Questions / Reward / Time). */
+function Stat({ label, value }: { label: string; value: React.ReactNode }) {
   return (
-    <span
-      className={cn(
-        'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap',
-        tone === 'gold' ? 'bg-gold-500/20 text-gold-500' : 'bg-paper/10 text-paper/80'
-      )}
-    >
-      {Icon && <Icon size={12} aria-hidden="true" />}
-      {children}
-    </span>
+    <div className="px-2 py-3.5 text-center">
+      <p className="text-xs font-medium text-ink-500">{label}</p>
+      <p className="mt-1 text-base font-bold text-ink-900 tabular-nums">{value}</p>
+    </div>
   );
 }
 
-/** The daily challenge, explained: what it is, why play it, what it pays, and where you are in it. */
+/** The daily challenge, explained: what it is, what it pays, and where you are in it. */
 function DailyChallengeCard({ challenge, onOpen }: { challenge: DailyChallengeState | null; onOpen: () => void }) {
   const done = !!challenge?.completed;
   const started = !!challenge && !done && challenge.answered > 0;
@@ -61,98 +57,88 @@ function DailyChallengeCard({ challenge, onOpen }: { challenge: DailyChallengeSt
     <motion.section
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      className="relative overflow-hidden rounded-sheet bg-ink-900 text-paper p-5 sm:p-6 font-ui shadow-raised"
+      aria-label="Daily challenge"
+      className="bg-surface rounded-sheet border border-line shadow-card overflow-hidden font-ui"
     >
-      <div
-        className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full opacity-25"
-        style={{ background: 'radial-gradient(circle, var(--ember-500) 0%, transparent 70%)' }}
-        aria-hidden="true"
-      />
-      <div className="relative flex flex-col gap-4">
-        <div className="flex items-center justify-between gap-3">
-          <span className="text-xs font-bold uppercase tracking-wider text-gold-500">
-            Daily challenge{challenge ? ` #${challenge.number}` : ''}
+      <div className="flex items-center justify-between gap-3 px-5 pt-5">
+        <p className="text-xs font-semibold uppercase tracking-wider text-ink-500">
+          Daily challenge{challenge ? ` · #${challenge.number}` : ''}
+        </p>
+        {challenge && challenge.streak > 0 && (
+          <span className="inline-flex items-center gap-1 rounded-full bg-gold-50 px-2.5 py-1 text-xs font-semibold text-gold-700">
+            <Flame size={12} aria-hidden="true" />
+            {challenge.streak}-day streak
           </span>
-          {challenge && challenge.streak > 0 && (
-            <Pill icon={Flame} tone="gold">
-              {challenge.streak}-day streak
-            </Pill>
-          )}
-        </div>
+        )}
+      </div>
 
-        {!challenge ? (
-          <div className="space-y-3" aria-busy="true">
-            <div className="h-7 w-2/3 rounded bg-paper/10 animate-pulse" />
-            <div className="h-4 w-full rounded bg-paper/10 animate-pulse" />
-            <div className="h-4 w-4/5 rounded bg-paper/10 animate-pulse" />
+      {!challenge ? (
+        <div className="px-5 pt-4 pb-5 space-y-3" aria-busy="true">
+          <div className="h-7 w-2/3 rounded bg-ink-900/10 animate-pulse" />
+          <div className="h-4 w-full rounded bg-ink-900/10 animate-pulse" />
+          <div className="h-4 w-4/5 rounded bg-ink-900/10 animate-pulse" />
+          <div className="h-12 w-full rounded-control bg-ink-900/10 animate-pulse mt-4" />
+        </div>
+      ) : done ? (
+        <>
+          <div className="px-5 pt-3 pb-5">
+            <h2 className="font-display text-2xl font-bold leading-tight text-ink-900">
+              You scored {challenge.score}/{challenge.total}
+            </h2>
+            <p className="mt-2 text-sm text-ink-500 leading-relaxed">
+              {challenge.score === challenge.total ? 'A perfect run.' : 'Nicely done.'} Share it and see how your friends did on the same questions.
+            </p>
           </div>
-        ) : done ? (
-          <>
-            <div>
-              <h2 className="font-display text-2xl font-bold leading-tight">
-                You scored {challenge.score}/{challenge.total}
-              </h2>
-              <p className="mt-1.5 text-sm text-paper/70 leading-relaxed">
-                {challenge.score === challenge.total ? 'A perfect run.' : 'Nicely done.'} Share it and see how your friends did on the same questions.
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Pill icon={Zap} tone="gold">
-                Up to +{challenge.score * 2} XP earned
-              </Pill>
-              <Pill icon={Timer}>Next challenge in {nextIn}</Pill>
-            </div>
+          <div className="grid grid-cols-3 divide-x divide-line border-y border-line">
+            <Stat label="Score" value={`${challenge.score}/${challenge.total}`} />
+            <Stat label="XP earned" value={`+${challenge.score * 2}`} />
+            <Stat label="Next in" value={nextIn} />
+          </div>
+          <div className="p-5">
             <button
               onClick={onOpen}
-              className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-control bg-ember-600 px-6 py-3.5 text-sm font-bold text-on-ember hover:brightness-105 transition-all min-h-12"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-control bg-ember-600 px-6 py-3.5 text-sm font-bold text-on-ember hover:brightness-105 active:scale-[0.99] transition-all min-h-12"
             >
               <Share2 size={16} />
               View and share result
             </button>
-          </>
-        ) : (
-          <>
-            <div>
-              <h2 className="font-display text-2xl font-bold leading-tight">
-                {started ? 'Pick up where you left off' : `${total} words. One shot.`}
-              </h2>
-              <p className="mt-1.5 text-sm text-paper/70 leading-relaxed">
-                {started
-                  ? `You've answered ${challenge.answered} of ${challenge.total}. Finish it to lock in your score and your XP.`
-                  : 'Match each definition to the right word. Everyone gets the same questions today, so your score is a fair test. Finish it to keep your challenge streak alive.'}
-              </p>
-            </div>
-
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="px-5 pt-3 pb-5">
+            <h2 className="font-display text-2xl font-bold leading-tight text-ink-900">
+              {started ? 'Pick up where you left off' : `${total} words. One shot.`}
+            </h2>
+            <p className="mt-2 text-sm text-ink-500 leading-relaxed">
+              {started
+                ? `You've answered ${challenge.answered} of ${challenge.total}. Finish it to lock in your score and your XP.`
+                : 'Match each definition to the right word. Everyone gets the same questions today, so your score is a fair test.'}
+            </p>
             {started && (
-              <div className="h-1.5 rounded-full bg-paper/15 overflow-hidden" role="progressbar" aria-valuemin={0} aria-valuemax={challenge.total} aria-valuenow={challenge.answered}>
-                <motion.div
-                  className="h-full rounded-full bg-gold-500"
-                  initial={{ width: 0 }}
-                  animate={{ width: `${(challenge.answered / challenge.total) * 100}%` }}
-                  transition={{ duration: 0.5, ease: 'easeOut' }}
-                />
+              <div className="mt-4 flex gap-1.5" role="progressbar" aria-valuemin={0} aria-valuemax={challenge.total} aria-valuenow={challenge.answered}>
+                {Array.from({ length: challenge.total }).map((_, i) => (
+                  <span key={i} className={cn('h-1.5 flex-1 rounded-full', i < challenge.answered ? 'bg-ember-600' : 'bg-ink-900/10')} />
+                ))}
               </div>
             )}
-
-            <div className="flex flex-wrap gap-2">
-              <Pill icon={Zap} tone="gold">
-                Earn up to {maxXp} XP
-              </Pill>
-              <Pill icon={Clock}>About 1 min</Pill>
-              <Pill icon={Trophy}>Share your score</Pill>
-            </div>
-
+          </div>
+          <div className="grid grid-cols-3 divide-x divide-line border-y border-line">
+            <Stat label="Questions" value={total} />
+            <Stat label="Reward" value={`Up to ${maxXp} XP`} />
+            <Stat label="Time" value="~1 min" />
+          </div>
+          <div className="p-5 flex flex-col gap-3">
             <button
               onClick={onOpen}
-              className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-control bg-ember-600 px-6 py-3.5 text-sm font-bold text-on-ember hover:brightness-105 active:scale-[0.98] transition-all min-h-12"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-control bg-ember-600 px-6 py-3.5 text-sm font-bold text-on-ember hover:brightness-105 active:scale-[0.99] transition-all min-h-12"
             >
               {started ? 'Continue challenge' : "Play today's challenge"}
-              <ChevronRight size={16} />
             </button>
-            <p className="text-xs text-paper/60 -mt-1">2 XP for every correct answer. One attempt per day.</p>
-          </>
-        )}
-      </div>
+            <p className="text-xs text-ink-500 text-center leading-6">2 XP for every correct answer. One attempt per day. Finish it to keep your streak alive.</p>
+          </div>
+        </>
+      )}
     </motion.section>
   );
 }
@@ -200,7 +186,7 @@ export function PlayHubPage() {
       <div className="py-5 w-full flex flex-col gap-6">
         <div>
           <h1 className="font-display text-display font-bold text-ink-900">Play</h1>
-          <p className="mt-1 text-sm text-ink-500 font-ui">Quick word games. Play solo for XP, or challenge friends.</p>
+          <p className="mt-1 text-sm text-ink-500 font-ui leading-6">Quick word games. Play solo for XP, or challenge friends.</p>
         </div>
 
         <DailyChallengeCard challenge={challenge} onOpen={() => navigate('/play/daily')} />

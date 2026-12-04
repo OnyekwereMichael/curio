@@ -3,7 +3,7 @@ import type { RealtimeChannel } from '@supabase/supabase-js';
 import { supabase } from './superbase';
 
 /**
- * Voice chat for a game room: peer-to-peer audio over WebRTC, one connection per pair of players (a full mesh, fine for 8).
+ * Voice chat for a game room: peer-to-peer audio over WebRTC, one connection per pair of players (a full mesh).
  * Audio never touches our servers. Supabase Realtime is used only to swap the connection handshakes (signalling) and to
  * know who is in voice (presence). Everything here is opt-in: nothing starts until the player taps "Join voice", and
  * a failure in voice can never affect the game itself.
@@ -172,6 +172,7 @@ export class FofVoice {
       this.channel = channel;
       channel
         .on('broadcast', { event: 'sig' }, ({ payload }) => void this.onSignal(payload as Signal))
+        .on('broadcast', { event: 'hostmute' }, ({ payload }) => this.onHostMute(payload as { from: string; to: string | 'all' }))
         .on('presence', { event: 'sync' }, () => this.syncPresence())
         .on('presence', { event: 'leave' }, ({ key }) => this.dropPeer(String(key)));
 
@@ -199,6 +200,23 @@ export class FofVoice {
       this.leave();
       this.set({ error: 'Could not connect voice chat. Check your connection and try again.' });
     }
+  }
+
+  /** The room host (set by the page). Only mute orders that come from the host are obeyed. */
+  hostId: string | null = null;
+
+  private onHostMute(p: { from: string; to: string | 'all' }) {
+    if (!p || !this.hostId || p.from !== this.hostId || p.from === this.userId) return;
+    if (p.to !== 'all' && p.to !== this.userId) return;
+    if (!this.stream || !this.snap.micOn) return;
+    this.setMic(false);
+    this.set({ error: 'The host muted your microphone.' });
+  }
+
+  /** Host only: mute one player's microphone, or everyone's. They can unmute themselves again. */
+  muteOthers(to: string | 'all') {
+    if (this.userId !== this.hostId) return;
+    void this.channel?.send({ type: 'broadcast', event: 'hostmute', payload: { from: this.userId, to } });
   }
 
   setMic(on: boolean) {
@@ -431,7 +449,7 @@ export class FofVoice {
 }
 
 /** React wrapper: one voice session per room, cleaned up when the page closes. */
-export function useFofVoice(roomId: string | null, userId: string | undefined) {
+export function useFofVoice(roomId: string | null, userId: string | undefined, hostId?: string | null) {
   const [state, setState] = useState<VoiceSnapshot>(EMPTY);
   const voice = useRef<FofVoice | null>(null);
 
@@ -445,8 +463,13 @@ export function useFofVoice(roomId: string | null, userId: string | undefined) {
     };
   }, [roomId, userId]);
 
+  useEffect(() => {
+    if (voice.current) voice.current.hostId = hostId ?? null;
+  }, [hostId, roomId, userId]);
+
+  const muteOthers = useCallback((to: string | 'all') => voice.current?.muteOthers(to), []);
   const join = useCallback(() => void voice.current?.join(), []);
   const leave = useCallback(() => voice.current?.leave(), []);
   const setMic = useCallback((on: boolean) => voice.current?.setMic(on), []);
-  return { voice: state, join, leave, setMic };
+  return { voice: state, join, leave, setMic, muteOthers };
 }

@@ -144,3 +144,103 @@
 
 @media (max-width: 380px) { .fof-logo { font-size: 24px; } .fof-btn.big { font-size: 18px; min-height: 76px; } .fof-stmt { font-size: 21px; } .fof-code b { width: 46px; height: 58px; font-size: 24px; } }
 @media (prefers-reduced-motion: reduce) { .fof *, .fof *::before, .fof *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
+
+/* ═════════ Polish pass: richer, cleaner, mobile-first. Only overrides; every colour is still an app token. ═════════ */
+.fof { background:
+    radial-gradient(120% 60% at 50% -10%, color-mix(in srgb, var(--ember-500) 14%, transparent), transparent 60%),
+    radial-gradient(90% 50% at 100% 30%, color-mix(in srgb, var(--moss-600) 8%, transparent), transparent 60%),
+    var(--paper); background-attachment: fixed; }
+.fof-inner { padding-top: 72px; }
+.fof-screen { gap: 14px; }
+
+/* top bar: quieter, frosted */
+.fof-top { padding: calc(8px + env(safe-area-inset-top)) 12px 8px; background: color-mix(in srgb, var(--paper) 78%, transparent); backdrop-filter: blur(14px) saturate(1.4); -webkit-backdrop-filter: blur(14px) saturate(1.4); border-bottom-color: color-mix(in srgb, var(--line) 70%, transparent); }
+.fof-inner { padding-top: calc(72px + env(safe-area-inset-top)); }
+.fof-iconbtn { width: 42px; height: 42px; box-shadow: 0 1px 2px rgba(28, 43, 58, .08); }
+.fof-iconbtn:active { transform: scale(.94); }
+
+/* headline */
+.fof-logo { font-size: 32px; letter-spacing: -.02em; background: linear-gradient(135deg, var(--ink-900) 30%, var(--ember-600)); -webkit-background-clip: text; background-clip: text; color: transparent; padding-bottom: 2px; }
+.fof-label, .fof-settitle { letter-spacing: .09em; font-size: 11px; }
+
+/* cards: soft depth */
+.fof-card { border-radius: 20px; padding: 18px; border-color: color-mix(in srgb, var(--line) 80%, transparent); box-shadow: 0 1px 2px rgba(28, 43, 58, .05), 0 10px 28px -12px rgba(28, 43, 58, .18); }
+
+/* buttons: tactile, clear hierarchy */
+.fof-btn { min-height: 54px; border-radius: 14px; font-size: 16px; letter-spacing: .005em; box-shadow: 0 1px 0 rgba(255, 255, 255, .12) inset, 0 6px 16px -8px rgba(28, 43, 58, .45); }
+.fof-btn.primary { background: linear-gradient(180deg, color-mix(in srgb, var(--ember-500) 88%, white), var(--ember-600)); box-shadow: 0 1px 0 rgba(255, 255, 255, .25) inset, 0 10px 22px -10px var(--ember-600); }
+.fof-btn.ghost { box-shadow: none; background: color-mix(in srgb, var(--surface) 70%, transparent); }
+.fof-btn:disabled { box-shadow: none; }
+
+/* sticky action dock so the main button is always one thumb-tap away, even with 50 players above it */
+.fof-dock { position: sticky; bottom: 0; z-index: 5; margin: 4px -16px -8px; padding: 14px 16px calc(12px + env(safe-area-inset-bottom)); background: linear-gradient(to top, var(--paper) 62%, transparent); }
+.fof-dock .fof-wait { padding: 14px 0 4px; }
+
+/* lobby */
+.fof-code { gap: 6px; }
+.fof-code b { width: 48px; height: 62px; font-size: 28px; border-radius: 14px; background: linear-gradient(180deg, var(--surface), color-mix(in srgb, var(--surface) 92%, var(--ink-900))); box-shadow: 0 1px 0 rgba(255, 255, 255, .5) inset, 0 8px 18px -10px rgba(28, 43, 58, .35); animation: fof-pop .4s cubic-bezier(.2, 1.4, .4, 1) both; }
+.fof-code b:nth-child(2) { animation-delay: .04s; } .fof-code b:nth-child(3) { animation-delay: .08s; } .fof-code b:nth-child(4) { animation-delay: .12s; } .fof-code b:nth-child(5) { animation-delay: .16s; } .fof-code b:nth-child(6) { animation-delay: .2s; }
+.fof-hud { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; }
+.fof-hud span:last-child { background: var(--f-tint); border-radius: 999px; padding: 4px 10px; color: var(--ink-900); letter-spacing: .02em; text-transform: none; font-size: 13px; }
+
+/* player grid: compact two-up on every phone, scrolls inside the card when the room is big */
+.fof-grid { grid-template-columns: 1fr 1fr; gap: 8px; max-height: min(46vh, 420px); overflow-y: auto; overscroll-behavior: contain; padding: 10px 2px 4px; margin-top: 4px; -webkit-overflow-scrolling: touch; scrollbar-width: thin; }
+.fof-pl { gap: 8px; padding: 8px 10px; min-height: 48px; border-radius: 14px; background: var(--surface); animation-duration: .3s; }
+.fof-pl .fof-av { font-size: 22px; }
+.fof-pl .fof-nm { font-size: 13.5px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.fof-pl.me { background: color-mix(in srgb, var(--ember-500) 8%, var(--surface)); box-shadow: 0 0 0 1px var(--ember-600) inset; }
+.fof-pl .fof-crown { top: -6px; left: auto; right: 8px; width: 18px; height: 18px; }
+.fof-kick { width: 26px; height: 26px; }
+@media (min-width: 560px) { .fof-grid { grid-template-columns: 1fr 1fr 1fr; } .fof-inner { max-width: 560px; } }
+
+/* chips */
+.fof-chip { border-radius: 999px; padding: 9px 14px; min-height: 42px; }
+.fof-chip.on { background: linear-gradient(180deg, color-mix(in srgb, var(--ink-900) 90%, white), var(--ink-900)); box-shadow: 0 6px 14px -8px var(--ink-900); }
+
+/* question screen */
+.fof-bar { height: 12px; background: var(--f-tint-strong); box-shadow: 0 1px 2px rgba(0, 0, 0, .06) inset; }
+.fof-bar i { background: linear-gradient(90deg, var(--moss-600), color-mix(in srgb, var(--moss-600) 70%, var(--gold-500))); }
+.fof-bar.danger i { background: linear-gradient(90deg, var(--ember-600), var(--gold-500)); }
+.fof-secs { font-size: 44px; margin: -2px 0; }
+.fof-secs.danger { animation: fof-tick 1s ease-in-out infinite; }
+@keyframes fof-tick { 50% { transform: scale(1.12); } }
+.fof-stmt { position: relative; min-height: clamp(150px, 26vh, 230px); font-size: clamp(21px, 5.6vw, 27px); line-height: 1.32; letter-spacing: -.005em; padding: 28px 22px; border-radius: 24px; overflow: hidden;
+  background: radial-gradient(90% 90% at 50% 0%, color-mix(in srgb, var(--gold-500) 14%, var(--surface)), var(--surface)); }
+.fof-stmt > div { position: relative; text-wrap: balance; }
+.fof-qmark { position: absolute; top: -26px; left: -8px; font-size: 90px; line-height: 1; opacity: .12; pointer-events: none; font-family: Georgia, serif; }
+.fof-stack { flex-direction: row; gap: 12px; }
+.fof-stack > .fof-btn { flex: 1; flex-direction: column; gap: 6px; min-height: 104px; font-size: 19px; border-radius: 20px; }
+.fof-btn.fact { background: linear-gradient(180deg, color-mix(in srgb, var(--moss-600) 80%, white), var(--moss-600)); box-shadow: 0 1px 0 rgba(255, 255, 255, .25) inset, 0 12px 24px -12px var(--moss-600); }
+.fof-btn.fiction { background: linear-gradient(180deg, color-mix(in srgb, var(--ember-500) 85%, white), var(--ember-600)); box-shadow: 0 1px 0 rgba(255, 255, 255, .25) inset, 0 12px 24px -12px var(--ember-600); }
+.fof-btn.chosen { transform: translateY(-2px) scale(1.02); }
+.fof-vstat { font-size: 12px; letter-spacing: .04em; }
+
+/* reveal */
+.fof-verdict { border-radius: 20px; font-size: 24px; box-shadow: 0 12px 28px -16px currentColor; }
+.fof-why { background: color-mix(in srgb, var(--gold-500) 8%, transparent); border-radius: 0 12px 12px 0; padding: 10px 12px; font-size: 14.5px; }
+.fof-result { font-size: 18px; }
+.fof-picks { gap: 6px; max-height: min(44vh, 400px); overflow-y: auto; overscroll-behavior: contain; padding: 2px; -webkit-overflow-scrolling: touch; scrollbar-width: thin; }
+.fof-pick { padding: 6px 10px; gap: 8px; border-radius: 12px; }
+.fof-pick .fof-nm { font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+.fof-pick.me { background: color-mix(in srgb, var(--ember-500) 8%, var(--surface)); }
+
+/* podium + leaderboard */
+.fof-block { border-radius: 14px 14px 0 0; box-shadow: 0 -8px 20px -14px rgba(28, 43, 58, .4); }
+.fof-lbrow { padding: 8px 12px; border-radius: 14px; background: var(--surface); }
+.fof-lbrow.me { background: color-mix(in srgb, var(--ember-500) 8%, var(--surface)); }
+.fof-lbrow .fof-nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* reward + toast */
+.fof-reward { border-radius: 18px; }
+.fof-toast { border-radius: 14px; bottom: calc(96px + env(safe-area-inset-bottom)); box-shadow: 0 14px 34px -10px rgba(0, 0, 0, .35); }
+
+/* voice pill: never crowds the top bar on a phone */
+.fof-voice { max-width: calc(100vw - 130px); overflow: hidden; box-shadow: 0 1px 2px rgba(28, 43, 58, .08); }
+.fof-vbtn { min-height: 34px; }
+@media (max-width: 420px) { .fof-vpeople .fof-vav:nth-child(n+3) { display: none; } .fof-vpeople .fof-vnote { display: none; } .fof-vav { width: 26px; height: 26px; } }
+@media (max-width: 380px) { .fof-stack > .fof-btn { min-height: 92px; font-size: 17px; } .fof-code b { width: 42px; height: 56px; font-size: 24px; } .fof-logo { font-size: 27px; } }
+
+/* category chips: always one tidy line; who picked it shows as a small badge in FRONT of the label (never grows the chip) */
+.fof-chip { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.fof-chip .fof-pickers { display: inline-flex; align-items: center; margin: 0; padding: 2px 6px; border-radius: 999px; background: var(--f-tint-strong); font-size: 12px; letter-spacing: 0; line-height: 1.2; font-weight: 700; }
+.fof-chip.on .fof-pickers { background: color-mix(in srgb, var(--paper) 22%, transparent); }

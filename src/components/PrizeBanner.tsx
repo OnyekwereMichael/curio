@@ -38,7 +38,7 @@ export function PrizeBanner({ prizes, phase, countdownTo }: PrizeBannerProps) {
 
       <div className="flex flex-col gap-1.5">
         <WeekCountdown endsAt={countdownTo} label={upcoming ? 'Prizes start in' : 'Ends in'} />
-        <p className="text-xs text-ink-500">
+        <p className="text-xs text-ink-500 leading-5">
           {upcoming
             ? `Prizes start ${formatStartDate()}, 12:00 AM Lagos time. Only XP earned from then counts toward the prizes.`
             : `Top 3 win every week. Earn at least ${COMPETITION.minWeeklyXp} XP to qualify, then climb for up to ${formatPrize(TOP_PRIZE)}.`}

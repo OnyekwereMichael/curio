@@ -294,9 +294,9 @@ export function DailyQuiz({ currentStreak, commitStreak }: Props) {
     return (
         <section className="flex flex-col gap-5">
             <div>
-                <h2 className="font-display text-2xl font-bold text-ink-900">Daily Quiz</h2>
-                <p className="mt-1 text-sm text-ink-500 font-ui">
-                    A quick recall check on what you've learned. No pressure — just practice to keep your streak alive.
+                <h2 className="font-display text-[20px] font-bold text-ink-900">Daily Quiz</h2>
+                <p className="mt-1 text-sm text-ink-500 font-ui leading-6">
+                    A quick recall check on what you've learned. No pressure, just practice to keep your streak alive.
                 </p>
             </div>
 

@@ -78,7 +78,7 @@ function Chips<T extends string>({ items, value, onChange, label }: { items: { k
                     onClick={() => onChange(f.key)}
                     aria-pressed={value === f.key}
                     className={cn(
-                        'px-3 min-h-11 rounded-full text-xs font-semibold whitespace-nowrap transition-colors',
+                        'px-3 min-h-10 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors',
                         value === f.key ? 'bg-ink-900 text-paper' : 'bg-ink-900/5 text-ink-900 hover:bg-ink-900/10'
                     )}
                 >
@@ -196,8 +196,8 @@ export function CollectionPage() {
         <AppShell title="Your pouch">
             <div className="py-4 w-full flex flex-col gap-5">
                 <div>
-                    <h1 className="font-display text-display font-bold text-ink-900">Your pouch</h1>
-                    <p className="mt-1 text-sm text-ink-500 font-ui">Words and facts you've saved. Review them when they're due and they stick.</p>
+                    <h1 className="font-display text-display font-bold text-ink-900 max-sm:text-[28px]">Your pouch</h1>
+                    <p className="mt-1 text-sm text-ink-500 font-ui leading-6">Words and facts you've saved. Review them when they're due and they stick.</p>
                 </div>
 
                 {/* What to review */}
@@ -351,7 +351,7 @@ export function CollectionPage() {
                 )}
 
                 {notInReview > 0 && tab !== 'lists' && (
-                    <p className="text-xs text-ink-500 font-ui -mt-2">
+                    <p className="text-xs text-ink-500 font-ui -mt-2 leading-5">
                         {notInReview} saved {notInReview !== 1 ? 'items' : 'item'} can't be reviewed yet because {notInReview !== 1 ? 'they have' : 'it has'} no quiz questions. {notInReview !== 1 ? 'They' : 'It'} will join your review once {notInReview !== 1 ? 'they do' : 'it does'}.
                     </p>
                 )}

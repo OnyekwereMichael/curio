@@ -1,12 +1,12 @@
 import { supabase } from '../lib/superbase';
 
 /**
- * Fact or Fiction: live party game for 2-8 players.
+ * Fact or Fiction: live party game for 2-100 players.
  * Same model as Word Duel: every move is a database function (supabase/migrations/20261125130000_fact_or_fiction.sql).
  * The server owns the statement bank and answer key, the round clock, voting rules and scoring.
  */
 
-export type FofCategory = 'sci' | 'his' | 'ani' | 'geo' | 'pop' | 'afr';
+export type FofCategory = 'sci' | 'his' | 'ani' | 'geo' | 'pop' | 'afr' | 'spt' | 'fod' | 'mus' | 'tec';
 
 /** Display info for each category. To add one: add it here AND to the check constraints in the SQL. */
 export const FOF_CATEGORIES: Record<FofCategory, { label: string; icon: string }> = {
@@ -16,11 +16,15 @@ export const FOF_CATEGORIES: Record<FofCategory, { label: string; icon: string }
   geo: { label: 'Geography', icon: '🗺️' },
   pop: { label: 'Pop Culture', icon: '🎬' },
   afr: { label: 'Naija & Africa', icon: '🌍' },
+  spt: { label: 'Sports', icon: '⚽' },
+  fod: { label: 'Food & Drink', icon: '🍜' },
+  mus: { label: 'Music', icon: '🎵' },
+  tec: { label: 'Tech & Internet', icon: '💻' },
 };
 
 export const FOF_ROUND_OPTIONS = [5, 10, 15, 20];
 export const FOF_TIMER_OPTIONS = [10, 15, 20, 30];
-export const FOF_MAX_PLAYERS = 8;
+export const FOF_MAX_PLAYERS = 100;
 
 export interface FofPlayer {
   userId: string;
@@ -172,12 +176,23 @@ export async function getFofState(roomId: string): Promise<FofState> {
 
 /** Calls onChange whenever the room or its players change. Returns an unsubscribe function. */
 export function subscribeToFof(roomId: string, onChange: () => void): () => void {
+  // With many players one scoring step changes dozens of rows at once. Coalesce the burst of events into a single
+  // refetch (with a little random spread so 50+ phones do not all hit the server in the same instant).
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const schedule = () => {
+    if (timer) return;
+    timer = setTimeout(() => {
+      timer = null;
+      onChange();
+    }, 100 + Math.random() * 300);
+  };
   const channel = supabase
     .channel(`fof:${roomId}`)
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'fof_rooms', filter: `id=eq.${roomId}` }, onChange)
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'fof_players', filter: `room_id=eq.${roomId}` }, onChange)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'fof_rooms', filter: `id=eq.${roomId}` }, schedule)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'fof_players', filter: `room_id=eq.${roomId}` }, schedule)
     .subscribe();
   return () => {
+    if (timer) clearTimeout(timer);
     supabase.removeChannel(channel);
   };
 }
